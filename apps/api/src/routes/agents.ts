@@ -8,6 +8,7 @@ import {
   listAgentMessages,
   listAgentRuns,
   listAgents,
+  listPublicAgents,
   runAgentNow,
   sendAgentMessage,
   updateAgent,
@@ -24,6 +25,9 @@ export async function registerAgentRoutes(app: FastifyInstance) {
 
   // Static route first, so it's never swallowed by the "/:id" parametric route below. Nothing private in it.
   app.get("/v1/agents/models", async () => ({ items: await agentModels() }));
+
+  // Every deployed agent, for anyone, signed in or not. Owner-only details stay behind /v1/agents/:id.
+  app.get("/v1/agents/all", async () => ({ items: await listPublicAgents() }));
 
   app.post("/v1/agents", { config: { rateLimit: { max: 10, timeWindow: "1 hour" } } }, async (req) => {
     const user = await requireTrader(req);

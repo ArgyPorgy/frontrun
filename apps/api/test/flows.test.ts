@@ -1315,12 +1315,12 @@ describe("copy trading", () => {
     expect(res.headers.get("access-control-allow-methods")).toContain("PUT");
   });
 
-  it("is only open to the beta accounts for now", async () => {
+  it("is open to everyone", async () => {
     await loginFunded("sayan");
     const outsider = await loginFunded("outsider");
     await enableOneTap(outsider.client);
-    expect((await outsider.client.copySettings()).available).toBe(false);
-    await expectApiError(outsider.client.saveCopySetting("sayan", SETTING), "copy_not_available");
+    expect((await outsider.client.copySettings()).available).toBe(true);
+    await outsider.client.saveCopySetting("sayan", SETTING);
   });
 
   it("needs one-tap on, sane amounts, and a real other person", async () => {

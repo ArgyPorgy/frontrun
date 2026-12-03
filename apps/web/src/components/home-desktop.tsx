@@ -15,6 +15,7 @@ import { OpenOrders } from "./orders-list";
 import { CHAIN_OPTIONS, ThesisFeed } from "./thesis-feed";
 import { TrackerFeed } from "./tracker-feed";
 import { Button, ChainLogo, EmptyState, LiveNumber, Pct, PillFilter, RowSkeletons, Segmented, TokenIcon } from "./ui";
+import { TokenFilters, applyMarketFilters, useMarketFilters } from "./token-filters";
 
 const LIVE_ROWS = 20;
 const QUICK_BUY_KEY = "frontrun.quickBuy";
@@ -145,13 +146,15 @@ function RowBody({ token, onBuy, buying, amountLabel, priceUsd, change, marketCa
   );
 }
 
-function TokensPanel({ items, isLoading, isError, attribution, tab, setTab, chain, setChain, onRefresh }: { items: TokenListItem[]; isLoading: boolean; isError: boolean; attribution?: string; tab: "trending" | "new"; setTab(t: "trending" | "new"): void; chain: ChainKey | "all"; setChain(c: ChainKey | "all"): void; onRefresh(): void }) {
+function TokensPanel({ items: allItems, isLoading, isError, attribution, tab, setTab, chain, setChain, onRefresh }: { items: TokenListItem[]; isLoading: boolean; isError: boolean; attribution?: string; tab: "trending" | "new"; setTab(t: "trending" | "new"): void; chain: ChainKey | "all"; setChain(c: ChainKey | "all"): void; onRefresh(): void }) {
   const { status, login } = useAuth();
   const { execute } = useTradeRunner();
   const { toast, dismiss } = useToast();
   const router = useRouter();
   const [amount, setAmount] = useState("25");
   const [buying, setBuying] = useState<string | null>(null);
+  const [filters, setFilters] = useMarketFilters();
+  const items = applyMarketFilters(allItems, filters);
 
   useEffect(() => {
     try {
@@ -227,6 +230,7 @@ function TokensPanel({ items, isLoading, isError, attribution, tab, setTab, chai
         </label>
       </header>
       <PillFilter className="shrink-0 px-4 pb-2" value={chain} onChange={setChain} options={CHAIN_OPTIONS} />
+      <TokenFilters className="shrink-0 px-4 pb-2" filters={filters} onChange={setFilters} shown={items.length} total={allItems.length} />
       <div className={`num grid shrink-0 ${TABLE_COLUMNS} gap-2 border-y border-line/60 px-4 py-1.5 text-xs text-faint`}>
         <span>Token</span>
         <span className="text-right">Price</span>
@@ -238,6 +242,8 @@ function TokensPanel({ items, isLoading, isError, attribution, tab, setTab, chai
       <div className="relative min-h-0 flex-1 overflow-y-auto">
         {isLoading ? (
           <RowSkeletons />
+        ) : items.length === 0 && allItems.length > 0 ? (
+          <EmptyState title="No tokens match these filters" body={`${allItems.length} tokens are hidden by your filters.`} action={<Button variant="secondary" onClick={() => setFilters({ ...filters, minLiquidityUsd: 0, minVolumeUsd: 0, maxAgeHours: 0, mcap: "any", hideBoosted: false })}>Clear filters</Button>} />
         ) : items.length === 0 ? (
           <EmptyState
             title={isError ? "Market data is catching up" : "Nothing listed here yet"}

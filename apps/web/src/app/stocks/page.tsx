@@ -4,7 +4,7 @@ import { D, formatUsd, stockToken } from "@frontrun/core";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { DesksSwitch } from "@/components/lending";
-import { MarketStatusPill, StockRow, useStocks } from "@/components/stocks";
+import { StockRow, useStocks } from "@/components/stocks";
 import { PageTitle, RowSkeletons, Stat } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -24,18 +24,13 @@ export default function StocksPage() {
       <PageTitle>Stocks</PageTitle>
       <div className="px-4 pb-8">
         <DesksSwitch current="stocks" />
-        <p className="mb-3 text-sm text-muted">
+        <p className="mb-4 text-sm text-muted">
           Tokenized shares from Coinbase, on Base. Each token tracks one share. Buy with USDC from your own wallet, hold them like any token, or borrow USDC against them on{" "}
           <Link href="/lend" className="font-medium text-signal">
             Lend
           </Link>
           .
         </p>
-        {stocks.data && (
-          <div className="mb-4">
-            <MarketStatusPill market={stocks.data.market} />
-          </div>
-        )}
 
         {holdings.length > 0 && (
           <div className="mb-5 grid grid-cols-2 gap-3">
@@ -63,7 +58,7 @@ export default function StocksPage() {
         )}
 
         <p className="mt-5 text-xs leading-snug text-faint">
-          Price is what the token trades at in its pools on Aerodrome and Uniswap. Share is Chainlink&apos;s Coinbase price for the stock itself. A buy more than 3% above the share price is refused. The stock market runs 24 hours a day, Sunday 8 PM to Friday 8 PM New York time; on weekends the tokens still trade, but can drift from the share price. Not for US persons.
+          Price is what the token trades at in its pools on Aerodrome and Uniswap. Share is Chainlink&apos;s Coinbase price for the stock itself. A buy more than 3% above the share price is refused. The tokens trade around the clock. The share price doesn&apos;t move on weekends, so a token can drift from it then. Not for US persons.
         </p>
       </div>
     </div>

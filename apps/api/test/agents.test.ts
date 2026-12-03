@@ -253,12 +253,18 @@ describe("creating an agent", () => {
     expect(await builderCodesFor((await client.me()).id)).toEqual([FRONTRUN_BUILDER_CODE]);
   });
 
-  it("stays closed to accounts outside the beta", async () => {
+  it("is open to any account, and every agent is listed publicly, without its strategy", async () => {
     const client = await login("someone");
     const view = await client.agents();
-    expect(view.available).toBe(false);
-    expect(view.unavailableReason).toContain("opening soon");
-    await expectApiError(client.createAgent({ name: "nope", ...settings }), "agents_unavailable");
+    expect(view.available).toBe(true);
+    const agent = await newAgent(client, "openbot", "0");
+    const everyone = await new ApiClient({ baseUrl }).allAgents();
+    const listed = everyone.items.find((a) => a.id === agent.id);
+    expect(listed?.owner.username).toBe("someone");
+    expect(listed).not.toHaveProperty("strategy");
+    // Someone else can't open the owner's controls.
+    const other = await login("stranger");
+    await expectApiError(other.agent(agent.id), "not_found");
   });
 
   it("gets its own account and wallets, and its owner follows it", async () => {

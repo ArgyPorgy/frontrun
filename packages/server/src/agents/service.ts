@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import {
-  AGENTS_BETA,
   AGENT_MAX_DAILY_USD,
   AGENT_MAX_PER_USER,
   AGENT_MAX_TRADE_USD,
@@ -19,7 +18,8 @@ import {
   type AgentView,
   type CreateAgentInput,
   type ExecStep,
-  type UpdateAgentInput, HOME_CHAIN, HOME_USDC, HOME_USDC_DECIMALS } from "@frontrun/core";
+  type UpdateAgentInput, type PublicAgentView, HOME_CHAIN, HOME_USDC, HOME_USDC_DECIMALS } from "@frontrun/core";
+import { alias } from "drizzle-orm/pg-core";
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { encodeFunctionData, erc20Abi, type Hex } from "viem";
 import { db, schema } from "../db/client";
@@ -48,7 +48,6 @@ const GRANT_DAYS = 3650;
 /** Why this account can't create an agent, or null if it can. */
 function unavailableReason(user: { username: string; agentOwnerId?: string | null }): string | null {
   if (user.agentOwnerId) return "An agent can't run agents of its own.";
-  if (!AGENTS_BETA.includes(user.username.toLowerCase())) return "AI agents are opening soon. They're being tried with small amounts first.";
   if (!modelGatewayConfigured()) return "AI models aren't connected on this server yet.";
   if (!isPaperMode() && !serverSigningConfigured()) return "Server signing isn't set up on this server yet.";
   return null;
@@ -114,6 +113,37 @@ async function ownedAgent(owner: { id: string }, id: string): Promise<{ agent: A
     .where(and(eq(schema.agents.id, id), eq(schema.agents.ownerId, owner.id)));
   if (!row) throw notFound("Agent");
   return row;
+}
+
+/** Every agent people have deployed, best record first. Anyone can see these and copy them; only the owner can run one. */
+export async function listPublicAgents(): Promise<PublicAgentView[]> {
+  const owners = alias(schema.users, "owners");
+  const rows = await db()
+    .select({ agent: schema.agents, user: schema.users, owner: owners })
+    .from(schema.agents)
+    .innerJoin(schema.users, eq(schema.users.id, schema.agents.userId))
+    .innerJoin(owners, eq(owners.id, schema.agents.ownerId))
+    .where(and(eq(schema.users.isBanned, false), eq(owners.isBanned, false)))
+    .orderBy(asc(schema.agents.createdAt))
+    .limit(100);
+  const items = await Promise.all(
+    rows.map(async ({ agent, user, owner }) => {
+      const [balance, reputation] = await Promise.all([usdcBalance(user.id).catch(() => ({ usdc: "0" })), reputationOf(user.id)]);
+      return {
+        id: agent.id,
+        user: toSummary(user),
+        owner: toSummary(owner),
+        model: agent.model,
+        enabled: agent.enabled,
+        lastRunAt: agent.lastRunAt?.toISOString() ?? null,
+        balanceUsd: D(balance.usdc).toFixed(),
+        score: reputation?.score ?? null,
+        closed: reputation?.closed ?? 0,
+      } satisfies PublicAgentView;
+    }),
+  );
+  // Scored agents first, by score; then the rest, running ones before paused ones.
+  return items.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || Number(b.enabled) - Number(a.enabled));
 }
 
 export async function listAgents(owner: UserRow): Promise<AgentsView> {

@@ -1,6 +1,6 @@
 "use client";
 
-import { STOCK_ORACLE_GAP, formatPrice, formatUsd, stockPriceGap, stockToken, type StockMarketStatus, type StockView } from "@frontrun/core";
+import { STOCK_ORACLE_GAP, formatPrice, formatUsd, stockPriceGap, stockToken, type StockView } from "@frontrun/core";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -9,20 +9,6 @@ import { Pct, TokenIcon } from "./ui";
 
 export function useStocks(enabled = true) {
   return useQuery({ queryKey: ["stocks"], queryFn: () => api.stocks(), refetchInterval: 30_000, enabled });
-}
-
-/** "Fri 8 PM" in New York time, which is how the stock market keeps its hours. */
-export function newYorkTime(iso: string): string {
-  return `${new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }).replace(":00", "")} ET`;
-}
-
-export function MarketStatusPill({ market }: { market: StockMarketStatus }) {
-  return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${market.open ? "bg-up/10 text-up" : "bg-surface text-muted"}`}>
-      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${market.open ? "bg-up" : "bg-faint"}`} />
-      {market.open ? `Market open · closes ${newYorkTime(market.nextChange)}` : `Market closed · opens ${newYorkTime(market.nextChange)}`}
-    </span>
-  );
 }
 
 function gapPct(s: StockView): number | null {
@@ -72,7 +58,6 @@ export function StockNote({ chain, address }: { chain: string; address: string }
     <section className="mx-4 my-2 rounded-2xl bg-surface p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium">Tokenized {def.name} stock</p>
-        {stocks.data && <MarketStatusPill market={stocks.data.market} />}
       </div>
       <p className="mt-1.5 text-xs leading-snug text-muted">
         Coinbase&apos;s token for one {def.name} share, on Base.

@@ -48,6 +48,13 @@ function PresetButton({ active, disabled, onClick, children }: { active: boolean
   );
 }
 
+/** Price impact in words. Routes can report a tiny negative impact, which is just rounding, so it reads as under 0.01%. */
+function impactText(impact: number | null): string {
+  if (impact === null) return "unknown";
+  if (impact < 0.0001) return "<0.01%";
+  return `${(impact * 100).toFixed(2)}%`;
+}
+
 function ConfirmSheet({
   quote,
   onConfirm,
@@ -86,12 +93,10 @@ function ConfirmSheet({
             <dd>{formatUsd(quote.feeUsd)}</dd>
           </div>
         )}
-        {quote.priceImpact !== null && (
-          <div className="flex justify-between">
-            <dt className="text-muted">Price impact</dt>
-            <dd>{(quote.priceImpact * 100).toFixed(2)}%</dd>
-          </div>
-        )}
+        <div className="flex justify-between">
+          <dt className="text-muted">Price impact</dt>
+          <dd>{impactText(quote.priceImpact)}</dd>
+        </div>
       </dl>
       {quote.copy && (
         <div className="mt-3 rounded-xl bg-raised p-3 text-sm">
@@ -337,8 +342,8 @@ export function TradeBar({
   } else if (quoteError) subline = quoteError;
   else if (q) {
     const out = side === "buy" ? `≈ ${formatQty(q.expectedQty)} ${token.symbol}` : `≈ ${formatUsd(q.expectedOutUsd)}`;
-    const impact = q.priceImpact !== null && q.priceImpact >= 0.001 ? ` · ${(q.priceImpact * 100).toFixed(1)}% impact` : "";
-    subline = `${out}${impact}`;
+    // Impact and slippage are always shown, whatever the size: one-tap trades skip the confirm sheet.
+    subline = `${out} · impact ${impactText(q.priceImpact)} · slippage up to ${(q.slippage * 100).toFixed(0)}%`;
   } else if (amount && (quote.isFetching || !settled) && status === "in") subline = "Finding the best route…";
 
   return (

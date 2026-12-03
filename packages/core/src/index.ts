@@ -26,8 +26,6 @@ export const COPY_DAILY_MAX_USD = "1000";
 export const COPY_MIN_USD = "1";
 export const COPY_DEFAULT_AMOUNT_USD = "25";
 export const COPY_DEFAULT_DAILY_USD = "250";
-/** Who can turn copying on while it's being tried out with small amounts. Lowercase usernames. */
-export const COPY_TRADING_BETA: readonly string[] = ["argyporgy", "sayan"];
 export const PAPER_STARTING_BALANCE_USD = "1000";
 export const BUY_PRESETS_USD = [10, 25, 50, 100] as const;
 export const SELL_PRESETS_PCT = [25, 50, 75, 100] as const;

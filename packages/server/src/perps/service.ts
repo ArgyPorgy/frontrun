@@ -443,6 +443,9 @@ export async function closePerp(
           collateralToClose: Number(
             (Number(row.collateralUsd) * fraction).toFixed(6),
           ),
+          // Veranta's API can't build a close without a reference price: it fails with "Cannot read properties of
+          // undefined (reading 'price')". The market allows a wide close deviation, so the live price is enough.
+          expectedPrice: price,
           wait: true,
         },
       );

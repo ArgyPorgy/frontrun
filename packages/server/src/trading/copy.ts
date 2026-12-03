@@ -2,7 +2,6 @@ import {
   COPY_DAILY_MAX_USD,
   COPY_MIN_USD,
   COPY_TRADE_MAX_USD,
-  COPY_TRADING_BETA,
   D,
   Decimal,
   type ChainKey,
@@ -26,9 +25,9 @@ const DAY_MS = 86_400_000;
 type Setting = typeof schema.copySettings.$inferSelect;
 type Trade = typeof schema.trades.$inferSelect;
 
-/** Only these accounts can turn copying on while it's being tried out with small amounts. */
-export function copyTradingAvailable(username: string): boolean {
-  return COPY_TRADING_BETA.includes(username.toLowerCase());
+/** Open to everyone. The per-trade and daily caps below still keep each copy small. */
+export function copyTradingAvailable(_username: string): boolean {
+  return true;
 }
 
 async function copiedSpendToday(followerId: string): Promise<Decimal> {

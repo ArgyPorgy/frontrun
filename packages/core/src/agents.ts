@@ -1,8 +1,6 @@
 import type { PerpPositionView } from "./perps";
 import type { OrderView, PortfolioView, UserSummary } from "./types";
 
-/** Who can create an agent while it's being tried out with small amounts. Lowercase usernames. */
-export const AGENTS_BETA: readonly string[] = ["argyporgy", "sayan"];
 export const AGENT_MAX_PER_USER = 3;
 export const AGENT_MIN_TRADE_USD = "1";
 export const AGENT_MAX_TRADE_USD = "100";
@@ -51,6 +49,19 @@ export interface AgentDetailView extends AgentView {
   portfolio: PortfolioView;
   orders: OrderView[];
   perps: PerpPositionView[];
+}
+
+/** What anyone can see about an agent: who runs it, its model and record. Its strategy and costs stay with its owner. */
+export interface PublicAgentView {
+  id: string;
+  user: UserSummary;
+  owner: UserSummary;
+  model: string;
+  enabled: boolean;
+  lastRunAt: string | null;
+  balanceUsd: string;
+  score: number | null;
+  closed: number;
 }
 
 export interface AgentsView {

@@ -9,6 +9,7 @@ import { CHAIN_OPTIONS, ThesisFeed } from "@/components/thesis-feed";
 import { TokenRow } from "@/components/token-row";
 import { TrackerFeed } from "@/components/tracker-feed";
 import { Button, EmptyState, LinkButton, PillFilter, RowSkeletons, Segmented } from "@/components/ui";
+import { TokenFilters, applyMarketFilters, useMarketFilters } from "@/components/token-filters";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMe } from "@/lib/hooks";
@@ -113,11 +114,13 @@ function HomeMobile() {
     retry: 4,
     retryDelay: (attempt) => Math.min(3000 * 2 ** attempt, 20_000),
   });
-  const items = market.data?.items ?? [];
+  const allItems = market.data?.items ?? [];
+  const [filters, setFilters] = useMarketFilters();
+  const items = applyMarketFilters(allItems, filters);
 
   return (
     <>
-      {status === "out" && <Landing items={items} />}
+      {status === "out" && <Landing items={allItems} />}
       {status === "in" && <SetupNudge />}
       <div className="sticky top-[53px] z-10 bg-bg/95 pt-2 pb-2 backdrop-blur md:top-[53px]">
         <Segmented
@@ -134,6 +137,7 @@ function HomeMobile() {
           ]}
         />
         {tab !== "x" && tab !== "telegram" && <PillFilter className="mt-2 px-4" value={chain} onChange={setChain} options={CHAIN_OPTIONS} />}
+        {(tab === "trending" || tab === "new") && <TokenFilters className="mt-2 px-4" filters={filters} onChange={setFilters} shown={items.length} total={allItems.length} />}
       </div>
 
       {tab === "x" || tab === "telegram" ? (
@@ -142,6 +146,8 @@ function HomeMobile() {
         <ThesisFeed tab={tab} chain={chain} />
       ) : market.isLoading ? (
         <RowSkeletons />
+      ) : items.length === 0 && allItems.length > 0 ? (
+        <EmptyState title="No tokens match these filters" body={`${allItems.length} tokens are hidden by your filters.`} action={<Button variant="secondary" onClick={() => setFilters({ ...filters, minLiquidityUsd: 0, minVolumeUsd: 0, maxAgeHours: 0, mcap: "any", hideBoosted: false })}>Clear filters</Button>} />
       ) : items.length === 0 ? (
         <EmptyState
           title={market.isError ? "Market data is catching up" : "Nothing listed here yet"}

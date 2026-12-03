@@ -14,7 +14,7 @@ import { Footer } from "./footer";
 import { ArcMoveBanner } from "./arc-move";
 import { TermsGate } from "./terms-gate";
 
-type IconName = "trending" | "perps" | "search" | "portfolio" | "profile" | "bell" | "analytics" | "agents";
+type IconName = "trending" | "perps" | "search" | "portfolio" | "profile" | "bell" | "analytics" | "agents" | "trophy";
 
 function Icon({ name, active }: { name: IconName; active?: boolean }) {
   const common = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: active ? 2.2 : 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -70,6 +70,14 @@ function Icon({ name, active }: { name: IconName; active?: boolean }) {
           <path d="M4 21a8 8 0 0 1 16 0" />
         </svg>
       );
+    case "trophy":
+      return (
+        <svg {...common}>
+          <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
+          <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4" />
+          <path d="M12 13v4M9 20h6M10 17h4" />
+        </svg>
+      );
     case "bell":
       return (
         <svg {...common}>
@@ -81,7 +89,7 @@ function Icon({ name, active }: { name: IconName; active?: boolean }) {
 }
 
 const TABS: Array<{ href: string; label: string; icon: IconName; match: (p: string) => boolean }> = [
-  { href: "/discovery", label: "Discover", icon: "trending", match: (p) => p === "/discovery" || p.startsWith("/token") || p.startsWith("/thesis") || p.startsWith("/leaderboard") },
+  { href: "/discovery", label: "Discover", icon: "trending", match: (p) => p === "/discovery" || p.startsWith("/token") || p.startsWith("/thesis") },
   { href: "/stocks", label: "Stocks", icon: "perps", match: (p) => p.startsWith("/stocks") || p.startsWith("/perps") || p.startsWith("/lend") },
   { href: "/portfolio", label: "Portfolio", icon: "portfolio", match: (p) => p.startsWith("/portfolio") || p.startsWith("/deposit") },
   { href: "/agents", label: "Agents", icon: "agents", match: (p) => p.startsWith("/agents") },
@@ -189,6 +197,15 @@ function TopBar() {
           <span className="truncate">Search tokens, CA, traders</span>
         </Link>
         <WalletPills />
+        {/* On a phone the leaderboard sits up here; wide screens have it in the nav. */}
+        <Link
+          href="/leaderboard"
+          aria-label="Leaderboard"
+          aria-current={pathname.startsWith("/leaderboard") ? "page" : undefined}
+          className={`flex h-9 w-9 shrink-0 items-center justify-center md:hidden ${pathname.startsWith("/leaderboard") ? "text-ink" : "text-muted"}`}
+        >
+          <Icon name="trophy" active={pathname.startsWith("/leaderboard")} />
+        </Link>
         {status === "in" ? (
           <>
             <Link href="/notifications" aria-label={unread ? `${unread} unread notifications` : "Notifications"} className="relative flex h-9 w-9 items-center justify-center text-muted">
@@ -202,7 +219,7 @@ function TopBar() {
             )}
           </>
         ) : status === "out" ? (
-          <button onClick={login} className="h-9 rounded-xl bg-signal px-3 text-sm font-semibold text-signal-ink">
+          <button onClick={login} className="h-9 shrink-0 rounded-xl bg-signal px-3 text-sm font-semibold whitespace-nowrap text-signal-ink">
             Sign in
           </button>
         ) : null}
