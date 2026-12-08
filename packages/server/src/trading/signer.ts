@@ -147,7 +147,11 @@ export async function ensureGasForSetup(args: { chain: ChainKey; address: string
 
   const account = privateKeyToAccount(normalizePrivateKey(key));
   const wallet = createWalletClient({ account, chain: viemChain(chain), transport: http() });
-  const hash = await wallet.sendTransaction({ to: address as Hex, value: BigInt(topup), data: builderCodeSuffix() });
+  // A wallet upgraded for gasless trading (EIP-7702) is a smart account: a payment carrying data reads as a call to
+  // a function it doesn't have, and reverts. Those get a plain payment; only a bare wallet's carries the Builder Code.
+  const code = await public_.getCode({ address: address as Hex }).catch(() => undefined);
+  const upgraded = !!code && code !== "0x";
+  const hash = await wallet.sendTransaction({ to: address as Hex, value: BigInt(topup), ...(upgraded ? {} : { data: builderCodeSuffix() }) });
   await public_.waitForTransactionReceipt({ hash, timeout: 60_000 });
 
   const price = await nativePriceUsd(chain).catch(() => "0");
