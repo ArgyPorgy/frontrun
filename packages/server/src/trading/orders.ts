@@ -44,8 +44,13 @@ function toView(row: OrderRow, token: OrderView["token"]): OrderView {
   };
 }
 
-/** Same-chain, so Flash can hold it. Paper mode never talks to a venue, so it watches its own prices. */
-function engineFor(chain: ChainKey): "flash" | "app" {
+/**
+ * Same-chain, so Flash can hold it. Paper mode never talks to a venue, so it watches its own prices. An AI agent's
+ * orders are always watched here: Flash's relayer fills them without the Builder Codes, and every agent trade on
+ * Base has to carry them. When one triggers it's a normal trade from the agent's own wallet.
+ */
+function engineFor(chain: ChainKey, isAgent = false): "flash" | "app" {
+  if (isAgent) return "app";
   return !isPaperMode() && chain === HOME_CHAIN && !!env().FLASH_API_KEY ? "flash" : "app";
 }
 
@@ -128,7 +133,8 @@ export async function placeOrder(userId: string, input: { chain: ChainKey; addre
     qty = (pct === 100 ? D(held.qty) : D(held.qty).mul(pct).div(100)).toDecimalPlaces(detail.decimals ?? 18, Decimal.ROUND_DOWN).toFixed();
   }
 
-  const engine = engineFor(input.chain);
+  const owner = await db().query.users.findFirst({ where: eq(schema.users.id, userId), columns: { agentOwnerId: true } });
+  const engine = engineFor(input.chain, !!owner?.agentOwnerId);
   const [row] = await db()
     .insert(schema.orders)
     .values({
@@ -160,6 +166,42 @@ export async function placeOrder(userId: string, input: { chain: ChainKey; addre
   }
   await db().insert(schema.auditLog).values({ userId, action: "order_placed", detail: { orderId: row.id, type: input.type, chain: input.chain, token: address, engine, triggerPriceUsd: input.triggerPriceUsd } });
   return toView(row, await tokenRefFor(input.chain, address));
+}
+
+/**
+ * Worker: moves any agent order still resting on Flash to this app's watcher, so its fill carries the Builder
+ * Codes. The Flash order is cancelled first; one that can't be cancelled (it may have just filled) is left for
+ * the Flash poller to settle.
+ */
+export async function moveAgentOrdersOffFlash(): Promise<number> {
+  const rows = await db()
+    .select({ order: schema.orders })
+    .from(schema.orders)
+    .innerJoin(schema.users, eq(schema.users.id, schema.orders.userId))
+    .where(and(eq(schema.orders.engine, "flash"), eq(schema.orders.status, "open"), sql`${schema.users.agentOwnerId} is not null`));
+  let moved = 0;
+  for (const { order } of rows) {
+    try {
+      if (order.providerOrderId) {
+        const wallets = await loadSigningWallets(order.userId);
+        const message = `${CANCEL_PREFIX}\nOrder: ${order.providerOrderId}`;
+        const { signature } = await privy().wallets().ethereum().signMessage(wallets.evmWalletId!, { message, authorization_context: authContext() });
+        await cancelFlashOrder(order.providerOrderId, message, signature);
+      }
+      const [updated] = await db()
+        .update(schema.orders)
+        .set({ engine: "app", providerOrderId: null, updatedAt: new Date() })
+        .where(and(eq(schema.orders.id, order.id), eq(schema.orders.status, "open"), eq(schema.orders.engine, "flash")))
+        .returning();
+      if (!updated) continue;
+      await markActive(order.tokenChain as ChainKey, order.tokenAddr);
+      await db().insert(schema.auditLog).values({ userId: order.userId, action: "order_moved_off_flash", detail: { orderId: order.id, providerOrderId: order.providerOrderId } });
+      moved += 1;
+    } catch (err) {
+      logger.warn({ orderId: order.id, err: err instanceof Error ? err.message.slice(0, 200) : err }, "couldn't move an agent order off Flash");
+    }
+  }
+  return moved;
 }
 
 export async function listOrders(userId: string, opts: { status?: "open" | "all"; chain?: ChainKey; address?: string } = {}): Promise<OrderView[]> {

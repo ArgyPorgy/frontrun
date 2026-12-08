@@ -329,6 +329,7 @@ export async function createQuote(userId: string, input: QuoteRequest): Promise<
     solanaAddress: wallets.solanaAddress,
     priceUsd: detail.priceUsd,
     notionalUsd,
+    ...(user.agentOwnerId && chain === HOME_CHAIN ? { ownWalletOnly: true } : {}),
   };
   const { winner, alternatives } = await raceQuotes(request, { liquidityUsd: detail.liquidityUsd });
   if (!winner) {

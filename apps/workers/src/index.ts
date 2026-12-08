@@ -58,6 +58,7 @@ import {
   syncPerps,
   recordTick,
   watchLoanHealth,
+  moveAgentOrdersOffFlash,
 } from "@frontrun/server";
 import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 
@@ -230,6 +231,8 @@ async function main() {
   every("tracker-prune", 3_600_000, () => pruneTrackerPosts());
   every("orders-watch", 3_000, () => checkWatchedOrders(), { leaseMs: 2 * 60_000 });
   every("orders-flash", 15_000, () => pollFlashOrders(), { leaseMs: 2 * 60_000 });
+  // Agent orders never rest on Flash, whose relayer fills them without the Builder Codes.
+  every("agent-orders-off-flash", 10 * 60_000, () => moveAgentOrdersOffFlash(), { leaseMs: 5 * 60_000 });
   every("buy-alerts", 5_000, () => sendBuyAlerts());
   // Perps: featured prices stay warm for the market list, and positions follow the venue.
   every("perp-prices", 5_000, async () => refreshPerpPrices(await openPerpMarkets()), { leaseMs: 30_000 });

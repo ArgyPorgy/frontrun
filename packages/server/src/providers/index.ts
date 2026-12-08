@@ -18,7 +18,7 @@ export const PROVIDERS: Record<ProviderId, RouteProvider> = {
 
 /** The home chain: Uniswap and Aero (stock tokens) against Flash, where the swap is the user's own transaction. Elsewhere: Flash, LI.FI as the fallback. */
 export function providersFor(req: RouteRequest): RouteProvider[] {
-  const order: ProviderId[] = req.chain === HOME_CHAIN && !req.contra ? ["uniswap", "aero", "flash"] : ["flash", "lifi"];
+  const order: ProviderId[] = req.chain === HOME_CHAIN && !req.contra ? (req.ownWalletOnly ? ["uniswap", "aero"] : ["uniswap", "aero", "flash"]) : ["flash", "lifi"];
   return order.map((id) => PROVIDERS[id]).filter((p) => p.enabled() && p.supports(req));
 }
 

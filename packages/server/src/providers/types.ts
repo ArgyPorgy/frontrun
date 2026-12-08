@@ -16,6 +16,11 @@ export interface RouteRequest {
   /** Live USD price of the token, used for value estimates and impact checks. */
   priceUsd: string;
   notionalUsd: string;
+  /**
+   * Only routes where the wallet sends the transaction itself, so it carries the Builder Codes. Set for AI agents
+   * on the home chain: every agent trade there has to be attributed on Base. Relayer fills (Flash) can't carry them.
+   */
+  ownWalletOnly?: boolean;
   /** What this trades against when it isn't USDC on Arc. Only a step of a two-step route sets this, and usdcIn is then in this asset. */
   contra?: { chain: ChainKey; asset: string; decimals: number };
 }
