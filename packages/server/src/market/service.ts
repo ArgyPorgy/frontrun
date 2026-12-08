@@ -263,7 +263,7 @@ export async function getCandles(chain: ChainKey, pool: string, tf: Timeframe): 
   const freshKey = `${key}:fresh`;
   const [[cached, fresh], live] = await Promise.all([r.mget(key, freshKey), liveCandles(chain, pool, tf).catch(() => [] as Candle[])]);
   const history = cached ? (JSON.parse(cached) as Candle[]) : null;
-  if (history && (fresh || (await geckoSaturated()))) return mergeCandles(history, live);
+  if (history && (fresh || (await geckoSaturated(true)))) return mergeCandles(history, live);
   try {
     const candles = await fetchCandles(chain, pool, tf);
     await r.set(key, JSON.stringify(candles), "EX", 2 * 86_400);

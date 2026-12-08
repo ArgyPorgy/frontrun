@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 function hrefFor(n: NotificationView): string {
+  if (n.link) return n.link;
   // What someone you follow did opens the token, so it can be bought from there.
   if (n.type === "thesis_posted" && n.token) return `/token/${n.token.chain}/${n.token.address}?thesis=${n.thesisId}`;
   if (n.thesisId) return `/thesis/${n.thesisId}`;
@@ -30,6 +31,26 @@ function NotificationGlyph({ type }: { type: NotificationView["type"] }) {
           <path d="M12 3v12" />
           <path d="m7 10 5 5 5-5" />
           <path d="M5 21h14" />
+        </svg>
+      </span>
+    );
+  }
+  if (type === "perp_update") {
+    return (
+      <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-signal/15 text-signal">
+        <svg {...svg} aria-hidden>
+          <path d="M3 17l6-6 4 4 8-8" />
+          <path d="M15 7h6v6" />
+        </svg>
+      </span>
+    );
+  }
+  if (type === "lending_update") {
+    return (
+      <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-raised text-ink">
+        <svg {...svg} aria-hidden>
+          <path d="M3 10l9-6 9 6" />
+          <path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" />
         </svg>
       </span>
     );

@@ -18,6 +18,7 @@ import { useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { compactUsd } from "./perps";
+import { AssetIcon, PairIcon } from "./asset-icon";
 import { Button, Segmented, Sheet } from "./ui";
 
 export function apy(v: number | null): string {
@@ -57,6 +58,8 @@ export function DesksSwitch({ current }: { current: "stocks" | "perps" | "lend" 
 export function MarketRow({ m, side, onOpen }: { m: LendingMarketView; side: "earn" | "borrow"; onOpen(): void }) {
   return (
     <button type="button" onClick={onOpen} className="grid w-full grid-cols-[1fr_auto_auto] items-center gap-3 py-3 text-left hover:bg-surface">
+      <div className="flex min-w-0 items-center gap-3">
+      {m.collateral ? <PairIcon base={m.collateral.ticker} size={30} /> : <AssetIcon base="USDC" assetClass="usdc" size={30} />}
       <div className="min-w-0">
         <p className="flex items-center gap-2 font-medium">
           <span className="truncate">{m.name}</span>
@@ -66,6 +69,7 @@ export function MarketRow({ m, side, onOpen }: { m: LendingMarketView; side: "ea
           {m.venue === "aave" ? "Aave" : m.venue === "morpho_vault" ? `Morpho vault by ${m.curator}` : `Morpho${m.collateral?.priceUsd ? ` · ${m.collateral.ticker} ${formatUsd(m.collateral.priceUsd)}` : ""}`}
           {side === "borrow" && m.lltv !== null ? ` · max LTV ${(m.lltv * 100).toFixed(1)}%` : ""}
         </p>
+      </div>
       </div>
       <span className={`num w-20 text-right text-sm ${side === "earn" ? "text-up" : ""}`}>{apy(side === "earn" ? m.supplyApy : m.borrowApy)}</span>
       <span className="num w-20 text-right text-sm text-muted">{m.liquidityUsd !== null && side === "borrow" ? compactUsd(m.liquidityUsd) : m.totalSupplyUsd !== null ? compactUsd(m.totalSupplyUsd) : "-"}</span>

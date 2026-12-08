@@ -57,6 +57,7 @@ import {
   refreshPerpPrices,
   syncPerps,
   recordTick,
+  watchLoanHealth,
 } from "@frontrun/server";
 import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 
@@ -233,6 +234,8 @@ async function main() {
   // Perps: featured prices stay warm for the market list, and positions follow the venue.
   every("perp-prices", 5_000, async () => refreshPerpPrices(await openPerpMarkets()), { leaseMs: 30_000 });
   every("perp-sync", 5_000, () => syncPerps(), { leaseMs: 60_000 });
+  // Loans against stocks: a warning before a health factor gets near liquidation.
+  every("loan-health", 5 * 60_000, () => watchLoanHealth(), { leaseMs: 5 * 60_000 });
   // A long lease, since a batch of copies waits on signing and sending.
   every("copy-trades", 3_000, () => runCopyTrades(), { leaseMs: 2 * 60_000 });
   // A long lease, since one agent thinking can take a minute or two, and only one runs at a time.

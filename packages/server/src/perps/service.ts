@@ -22,6 +22,7 @@ import {
 import { db, schema } from "../db/client";
 import { AppError, badRequest, conflict, notFound } from "../errors";
 import { logger } from "../logger";
+import { notify } from "../notifications";
 import { redis } from "../redis";
 import { isPaperMode, signerStatus, usdcBalance } from "../trading/service";
 import { loadSigningWallets, serverSigningConfigured } from "../trading/signer";
@@ -30,6 +31,35 @@ import { verantaFor } from "./signer";
 
 type Row = typeof schema.perpPositions.$inferSelect;
 const LIVE_STATUSES = ["pending", "open", "closing"] as const;
+
+type PerpEvent = "opened" | "closed" | "take_profit" | "stop_loss" | "liquidated";
+
+/**
+ * Tells the trader, or an agent's owner, what happened to a perp. Anything the venue did on its own (a take-profit,
+ * a stop-loss, a liquidation) also goes out as a push, since nobody was watching when it happened.
+ */
+async function notifyPerp(row: { userId: string; symbol: string; side: "long" | "short"; leverage: number; pairIndex: number }, event: PerpEvent, opts: { price?: number | null; pnl?: number | null } = {}) {
+  try {
+    const user = await db().query.users.findFirst({ where: eq(schema.users.id, row.userId) });
+    if (!user) return;
+    const owner = user.agentOwnerId;
+    const who = owner ? `${user.username}'s` : "Your";
+    const what = `${row.leverage.toFixed(row.leverage % 1 ? 1 : 0)}x ${row.side} on ${row.symbol}`;
+    const at = opts.price ? ` at $${opts.price.toLocaleString("en-US", { maximumFractionDigits: opts.price < 10 ? 4 : 2 })}` : "";
+    const result = opts.pnl === null || opts.pnl === undefined ? "" : `: ${opts.pnl >= 0 ? "+" : "-"}$${Math.abs(opts.pnl).toFixed(2)}`;
+    const message = {
+      opened: `${who} ${what} is open${at}.`,
+      closed: `${who} ${what} closed${at}${result}.`,
+      take_profit: `${who} ${what} hit its take-profit${at}${result}.`,
+      stop_loss: `${who} ${what} hit its stop-loss${at}${result}.`,
+      liquidated: `${who} ${what} was liquidated${at}${result}.`,
+    }[event];
+    const push = event === "take_profit" || event === "stop_loss" || event === "liquidated" || !!owner;
+    await notify(owner ?? row.userId, { type: "perp_update", message, actorId: owner ? user.id : null, link: `/perps/${row.pairIndex}` }, { push });
+  } catch (err) {
+    logger.warn({ err: err instanceof Error ? err.message : err }, "perp notification failed");
+  }
+}
 /** Market orders may fill this far from the quoted price before the venue refuses them. */
 const SLIPPAGE_PERCENT = 1;
 
@@ -306,6 +336,7 @@ export async function openPerp(
         leverage: input.leverage,
         tx: receipt.txHash,
       });
+      await notifyPerp({ userId, symbol: market.symbol, side: input.side, leverage: input.leverage, pairIndex: market.pairIndex }, "opened", { price });
       // The venue fills on its next price update, usually within seconds. The sync picks it up from there.
       await syncUser(userId).catch(() => undefined);
       const fresh = await ownRow(userId, row!.id);
@@ -736,9 +767,15 @@ export async function syncUser(userId: string): Promise<void> {
     const sl = num(row.stopLoss);
     // Without the venue's fill price, a triggered take-profit or stop-loss is booked at its level.
     let exit = price;
+    let event: PerpEvent = liquidated ? "liquidated" : "closed";
     if (!liquidated && row.status !== "closing" && price !== null) {
-      if (tp !== null && (price - tp) * dir >= 0) exit = tp;
-      else if (sl !== null && (sl - price) * dir >= 0) exit = sl;
+      if (tp !== null && (price - tp) * dir >= 0) {
+        exit = tp;
+        event = "take_profit";
+      } else if (sl !== null && (sl - price) * dir >= 0) {
+        exit = sl;
+        event = "stop_loss";
+      }
     }
     const collateral = Number(row.collateralUsd);
     const realized = liquidated
@@ -765,6 +802,7 @@ export async function syncUser(userId: string): Promise<void> {
         closedAt: new Date(),
       })
       .where(eq(schema.perpPositions.id, row.id));
+    await notifyPerp(row, event, { price: exit, pnl: realized });
   }
 }
 
@@ -807,13 +845,19 @@ export async function syncPerps(): Promise<{
     const liq = num(row.liquidationPrice);
     const tp = num(row.takeProfit);
     const sl = num(row.stopLoss);
-    if (liq !== null && (liq - price) * dir >= 0)
-      await closePaper(row, price, 1, "liquidated");
-    else if (tp !== null && (price - tp) * dir >= 0)
-      await closePaper(row, tp, 1);
-    else if (sl !== null && (sl - price) * dir >= 0)
-      await closePaper(row, sl, 1);
-    else continue;
+    let event: PerpEvent;
+    let closed;
+    if (liq !== null && (liq - price) * dir >= 0) {
+      closed = await closePaper(row, price, 1, "liquidated");
+      event = "liquidated";
+    } else if (tp !== null && (price - tp) * dir >= 0) {
+      closed = await closePaper(row, tp, 1);
+      event = "take_profit";
+    } else if (sl !== null && (sl - price) * dir >= 0) {
+      closed = await closePaper(row, sl, 1);
+      event = "stop_loss";
+    } else continue;
+    await notifyPerp(row, event, { price: num(closed?.closePrice ?? null), pnl: num(closed?.realizedPnlUsd ?? null) });
     paperClosed += 1;
   }
   return { live: users.length, paperClosed };

@@ -248,6 +248,14 @@ export interface LeaderboardGroup {
   avgReturnPct: number;
   closed: number;
 }
+/** Someone with a profile but no score yet: no closed position with a thesis, and no closed perp. */
+export interface LeaderboardNewcomer {
+  user: UserSummary;
+  trades: number;
+  realizedPnlUsd: string;
+  joinedAt: string;
+}
+
 export interface LeaderboardVersus {
   humans: LeaderboardGroup | null;
   agents: LeaderboardGroup | null;
@@ -281,8 +289,10 @@ export interface TraderResult extends UserSummary {
 
 export interface NotificationView {
   id: string;
-  type: "thesis_posted" | "followed_buy" | "copy_trade" | "thesis_position" | "agent_action" | "thesis_liked" | "thesis_replied" | "followed" | "trade_update" | "deposit" | "copy_buy";
+  type: "thesis_posted" | "followed_buy" | "copy_trade" | "thesis_position" | "agent_action" | "thesis_liked" | "thesis_replied" | "followed" | "trade_update" | "deposit" | "copy_buy" | "perp_update" | "lending_update";
   actor: UserSummary | null;
+  /** Set when it opens somewhere other than a token or thesis, like a perp market or the lending page. */
+  link: string | null;
   thesisId: string | null;
   tradeId: string | null;
   token: TokenRef | null;

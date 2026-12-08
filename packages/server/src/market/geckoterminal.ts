@@ -45,10 +45,30 @@ function geckoConfig(): GeckoConfig {
 const KEY_SPENT_KEY = "gecko:key-spent";
 const KEY_SPENT_SECONDS = 6 * 3600;
 
-async function activeConfig(): Promise<GeckoConfig> {
+/**
+ * A CoinGecko key, if set, is spent on chart history only, at most this many calls a day, so a free Demo key's
+ * 10,000 a month lasts the month. Lists, trades and holder data always use the keyless API: in November list
+ * refreshes alone used up the Demo key in hours.
+ */
+const KEYED_CALLS_PER_DAY = 300;
+
+async function keyedBudgetLeft(): Promise<boolean> {
+  const day = new Date().toISOString().slice(0, 10);
+  const used = Number((await redis().get(`gecko:keyed:${day}`)) ?? 0);
+  return used < KEYED_CALLS_PER_DAY;
+}
+
+async function countKeyedCall() {
+  const key = `gecko:keyed:${new Date().toISOString().slice(0, 10)}`;
+  const n = await redis().incr(key);
+  if (n === 1) await redis().expire(key, 2 * 86_400);
+}
+
+async function activeConfig(keyed = false): Promise<GeckoConfig> {
   const config = geckoConfig();
-  if (config.name === "keyless") return config;
-  return (await redis().exists(KEY_SPENT_KEY)) ? KEYLESS : config;
+  if (!keyed || config.name === "keyless") return KEYLESS;
+  if (await redis().exists(KEY_SPENT_KEY)) return KEYLESS;
+  return (await keyedBudgetLeft()) ? config : KEYLESS;
 }
 
 /** CoinGecko's "monthly call limit reached" answer, as opposed to a brief per-minute 429. */
@@ -61,9 +81,9 @@ export function geckoPlan(): "keyless" | "demo" | "pro" {
   return e.COINGECKO_API_KEY ? e.COINGECKO_PLAN : "keyless";
 }
 
-/** How often the worker refreshes one market list, paced so lists leave room for charts. */
+/** How often the worker refreshes one market list. Lists always use the keyless API, so they keep its pace. */
 export function geckoRefreshMs(): number {
-  return geckoConfig().refreshMs;
+  return KEYLESS.refreshMs;
 }
 
 const COOLDOWN_KEY = "gecko:cooldown";
@@ -89,23 +109,24 @@ async function takeBudget(priority: GeckoPriority, config: GeckoConfig) {
   if (used > limit) throw new GeckoBusyError();
 }
 
-export async function geckoSaturated(): Promise<boolean> {
+export async function geckoSaturated(keyed = false): Promise<boolean> {
   const r = redis();
-  const config = await activeConfig();
+  const config = await activeConfig(keyed);
   if (await r.exists(`${COOLDOWN_KEY}:${config.name}`)) return true;
   const used = Number((await r.get(`gecko:window:${config.name}:${Math.floor(Date.now() / 60_000)}`)) ?? 0);
   return used >= config.perMinute;
 }
 
-async function gecko<T>(path: string, priority: GeckoPriority = "interactive"): Promise<T> {
-  const config = await activeConfig();
+async function gecko<T>(path: string, priority: GeckoPriority = "interactive", keyed = false): Promise<T> {
+  const config = await activeConfig(keyed);
   await takeBudget(priority, config);
+  if (config.name !== "keyless") await countKeyedCall();
   try {
     return await fetchJson<T>(`${config.base}${path}`, { headers: config.headers, timeoutMs: 10_000 });
   } catch (err) {
     if (config.name !== "keyless" && isKeyQuotaSpent(err)) {
       await redis().set(KEY_SPENT_KEY, "1", "EX", KEY_SPENT_SECONDS);
-      return gecko<T>(path, priority);
+      return gecko<T>(path, priority, false);
     }
     if (err instanceof HttpError && err.status === 429) {
       await redis().set(`${COOLDOWN_KEY}:${config.name}`, "1", "EX", COOLDOWN_SECONDS);
@@ -221,6 +242,8 @@ export async function fetchCandles(chain: ChainKey, pool: string, tf: Timeframe,
   const slug = CHAINS[chain].geckoSlug;
   const data = await gecko<{ data?: { attributes?: { ohlcv_list?: number[][] } } }>(
     `/networks/${slug}/pools/${pool}/ohlcv/${unit}?aggregate=${aggregate}&limit=${limit}&currency=usd&token=base`,
+    "interactive",
+    true,
   );
   const rows = data.data?.attributes?.ohlcv_list ?? [];
   // The API returns newest first; charts need oldest first.
@@ -253,7 +276,8 @@ interface GeckoTrade {
 
 export async function fetchTape(chain: ChainKey, pool: string, limit = 40): Promise<TapeTrade[]> {
   const slug = CHAINS[chain].geckoSlug;
-  const data = await gecko<{ data?: GeckoTrade[] }>(`/networks/${slug}/pools/${pool}/trades`);
+  // Background priority: on the keyless budget a chart matters more than the trades list beside it.
+  const data = await gecko<{ data?: GeckoTrade[] }>(`/networks/${slug}/pools/${pool}/trades`, "background");
   return (data.data ?? []).slice(0, limit).map((t) => {
     const a = t.attributes;
     const isBuy = a.kind === "buy";

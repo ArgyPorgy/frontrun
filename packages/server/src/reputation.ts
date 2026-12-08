@@ -8,6 +8,7 @@ import {
   reputationScore,
   type ClosedPositionStats,
   type LeaderboardGroup,
+  type LeaderboardNewcomer,
   type LeaderboardRow,
   type LeaderboardVersus,
   type Reputation,
@@ -285,7 +286,33 @@ export async function scoresFor(userIds: string[]): Promise<Map<string, number>>
  * so they can see where they'd stand. Realized profit is shown but never ranks: being right matters more here
  * than being big.
  */
-export async function leaderboard(limit = 50): Promise<{ items: LeaderboardRow[]; provisional: LeaderboardRow[]; versus: LeaderboardVersus }> {
+/**
+ * Everyone with a profile who has no score yet, so a new trader still shows up. A score needs a closed position
+ * with a verified thesis, or a closed perp; until then they're listed by realized profit, then by trades.
+ */
+async function newcomers(limit: number): Promise<LeaderboardNewcomer[]> {
+  const paper = env().TRADING_MODE === "paper";
+  const rows = await db().execute<{ id: string; username: string; avatar_url: string | null; agent_model: string | null; created_at: Date; trades: number; pnl: string | null }>(sql`
+    select u.id, u.username, u.avatar_url, u.agent_model, u.created_at,
+      (select count(*)::int from trades t where t.user_id = u.id and t.status = 'filled' and t.is_paper = ${paper})
+        + (select count(*)::int from perp_positions p where p.user_id = u.id and p.opened_at is not null and p.is_paper = ${paper}) as trades,
+      coalesce((select sum(realized_pnl_usd) from positions ps where ps.user_id = u.id), 0)
+        + coalesce((select sum(realized_pnl_usd) from perp_positions p where p.user_id = u.id and p.is_paper = ${paper}), 0) as pnl
+    from users u
+    where u.is_banned = false and u.username_set = true
+      and not exists (select 1 from reputation_scores r where r.user_id = u.id)
+    order by pnl desc nulls last, trades desc, u.created_at desc
+    limit ${limit}
+  `);
+  return rows.rows.map((r) => ({
+    user: toSummary({ id: r.id, username: r.username, avatarUrl: r.avatar_url, agentModel: r.agent_model }),
+    trades: Number(r.trades),
+    realizedPnlUsd: D(r.pnl ?? 0).toFixed(2),
+    joinedAt: new Date(r.created_at).toISOString(),
+  }));
+}
+
+export async function leaderboard(limit = 50): Promise<{ items: LeaderboardRow[]; provisional: LeaderboardRow[]; newcomers: LeaderboardNewcomer[]; versus: LeaderboardVersus }> {
   const rows = await db()
     .select({ score: schema.reputationScores, user: schema.users })
     .from(schema.reputationScores)
@@ -327,7 +354,8 @@ export async function leaderboard(limit = 50): Promise<{ items: LeaderboardRow[]
   });
   const ranked = rows.filter((r) => r.score.closed >= LEADERBOARD_MIN_RESOLVED).slice(0, limit).map(toRow);
   const provisional = rows.filter((r) => r.score.closed < LEADERBOARD_MIN_RESOLVED).slice(0, limit).map(toRow);
-  return { items: ranked, provisional, versus: await humansVersusAgents() };
+  const [versus, fresh] = await Promise.all([humansVersusAgents(), newcomers(limit)]);
+  return { items: ranked, provisional, newcomers: fresh, versus };
 }
 
 /** Every scored human against every scored agent, however short their records so far. */

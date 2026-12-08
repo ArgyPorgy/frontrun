@@ -1,5 +1,6 @@
 "use client";
 
+import { AssetIcon } from "./asset-icon";
 import {
   formatPrice,
   formatUsd,
@@ -455,27 +456,37 @@ export function PerpPositionRow({
   return (
     <div className="border-b border-line py-3 last:border-0">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <Link href={`/perps/${p.market.pairIndex}`} className="font-semibold">
-            {p.market.symbol}
-          </Link>
-          <p className="text-xs">
-            <span className={p.side === "long" ? "text-up" : "text-down"}>
-              {p.side === "long" ? "Long" : "Short"}{" "}
-              {p.leverage.toFixed(p.leverage % 1 ? 1 : 0)}x
-            </span>
-            <span className="text-muted">
-              {" "}
-              · {formatUsd(p.sizeUsd)} · {formatUsd(p.collateralUsd)} margin
-            </span>
-            {!live && (
+        <div className="flex min-w-0 items-start gap-2.5">
+          <AssetIcon
+            base={p.market.base}
+            assetClass={p.market.assetClass}
+            size={30}
+          />
+          <div className="min-w-0">
+            <Link
+              href={`/perps/${p.market.pairIndex}`}
+              className="font-semibold"
+            >
+              {p.market.symbol}
+            </Link>
+            <p className="text-xs">
+              <span className={p.side === "long" ? "text-up" : "text-down"}>
+                {p.side === "long" ? "Long" : "Short"}{" "}
+                {p.leverage.toFixed(p.leverage % 1 ? 1 : 0)}x
+              </span>
               <span className="text-muted">
                 {" "}
-                · {STATUS_LABEL[p.status] ?? p.status}
+                · {formatUsd(p.sizeUsd)} · {formatUsd(p.collateralUsd)} margin
               </span>
-            )}
-            {p.isPaper && <span className="text-faint"> · paper</span>}
-          </p>
+              {!live && (
+                <span className="text-muted">
+                  {" "}
+                  · {STATUS_LABEL[p.status] ?? p.status}
+                </span>
+              )}
+              {p.isPaper && <span className="text-faint"> · paper</span>}
+            </p>
+          </div>
         </div>
         <div className="text-right">
           {pnl !== null && (

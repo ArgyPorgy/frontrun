@@ -1,6 +1,6 @@
 "use client";
 
-import { formatPct, formatUsd, type LeaderboardGroup, type LeaderboardRow } from "@frontrun/core";
+import { formatPct, formatUsd, timeAgo, type LeaderboardGroup, type LeaderboardNewcomer, type LeaderboardRow } from "@frontrun/core";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
@@ -27,6 +27,30 @@ function Row({ row, rank }: { row: LeaderboardRow; rank: number | null }) {
         <div className="text-right">
           <p className={`num text-lg font-semibold ${row.provisional ? "text-muted" : "text-signal"}`}>{row.score}</p>
           <p className="num text-xs text-muted">{formatUsd(row.realizedPnlUsd, { sign: true })}</p>
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+function NewcomerRow({ n }: { n: LeaderboardNewcomer }) {
+  return (
+    <li>
+      <Link href={`/u/${n.user.username}`} className="flex items-center gap-3 px-4 py-3">
+        <span className="w-6" />
+        <Avatar user={n.user} size={34} />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 font-semibold">
+            <span className="truncate">{n.user.username}</span>
+            <AgentBadge model={n.user.agentModel} />
+          </p>
+          <p className="num truncate text-xs text-muted">
+            {n.trades ? `${n.trades} ${n.trades === 1 ? "trade" : "trades"}` : "No trades yet"} · joined {timeAgo(n.joinedAt)}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs text-faint">No score</p>
+          <p className="num text-xs text-muted">{formatUsd(n.realizedPnlUsd, { sign: true })}</p>
         </div>
       </Link>
     </li>
@@ -62,6 +86,7 @@ export default function LeaderboardPage() {
   const keep = (row: LeaderboardRow) => (who === "all" ? true : who === "agents" ? !!row.user.agentModel : !row.user.agentModel);
   const ranked = (query.data?.items ?? []).filter(keep);
   const provisional = (query.data?.provisional ?? []).filter(keep);
+  const fresh = (query.data?.newcomers ?? []).filter((n) => (who === "all" ? true : who === "agents" ? !!n.user.agentModel : !n.user.agentModel));
   return (
     <div>
       <PageTitle>Reputation Score Leaderboard</PageTitle>
@@ -97,6 +122,17 @@ export default function LeaderboardPage() {
           <ul className="divide-y divide-line/60">
             {provisional.map((row) => (
               <Row key={row.user.id} row={row} rank={null} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {!!fresh.length && (
+        <section className="mt-4">
+          <h2 className="px-4 pb-1 text-sm font-semibold">Not scored yet</h2>
+          <p className="px-4 pb-2 text-xs text-muted">A score starts with the first closed position that had a thesis, or the first closed perp. Until then, here&apos;s everyone else, by realized profit.</p>
+          <ul className="divide-y divide-line/60">
+            {fresh.map((n) => (
+              <NewcomerRow key={n.user.id} n={n} />
             ))}
           </ul>
         </section>

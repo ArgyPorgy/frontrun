@@ -82,7 +82,7 @@ export default function LendPage() {
             <div className="grid grid-cols-[1fr_auto_auto] gap-3 pb-2 text-xs text-faint">
               <span>Market</span>
               <span className="w-20 text-right">{tab === "earn" ? "Lend APY" : "Borrow APY"}</span>
-              <span className="w-20 text-right">{tab === "earn" ? "Deposits" : "Free"}</span>
+              <span className="w-20 text-right">{tab === "earn" ? "Deposits" : "Available"}</span>
             </div>
             {(tab === "earn" ? earn : borrow).map((m) => (
               <MarketRow key={m.id} m={m} side={tab} onOpen={() => setOpen({ market: m, action: tab === "earn" ? "supply" : "supply_collateral" })} />
@@ -91,7 +91,7 @@ export default function LendPage() {
         )}
         {tab === "borrow" && (
           <p className="mt-4 text-xs leading-snug text-faint">
-            Need collateral?{" "}
+            Available is the USDC sitting in each market right now, which is what a borrow here can take. Morpho also runs fixed-rate, fixed-term markets (Midnight) whose offers show separately on Morpho&apos;s own app; those aren&apos;t borrowable through Front Run yet. Need collateral?{" "}
             <Link href="/stocks" className="font-medium text-signal">
               Buy stock tokens
             </Link>{" "}

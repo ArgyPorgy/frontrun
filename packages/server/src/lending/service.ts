@@ -22,9 +22,10 @@ import {
   type LendingPositionView,
   type LendingSummaryView,
 } from "@frontrun/core";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { encodeFunctionData, erc20Abi, maxUint256, parseUnits, type Hex } from "viem";
 import { db, schema } from "../db/client";
+import { notify } from "../notifications";
 import { AppError, badRequest, conflict } from "../errors";
 import { logger } from "../logger";
 import { encodeApprove, erc20Allowance, evmClient } from "../onchain";
@@ -359,6 +360,52 @@ async function planAction(wallets: SigningWallets, input: LendingActionInput): P
   }
 }
 
+function actionLine(a: LendingActionView): string {
+  const amount = a.asset === "USDC" ? `$${D(a.amount).toFixed(2)}` : `${D(a.amount).toDecimalPlaces(6).toFixed()} ${a.asset}`;
+  const verb = { supply: "Lent", withdraw: "Withdrew", supply_collateral: "Posted", withdraw_collateral: "Took back", borrow: "Borrowed", repay: "Repaid" }[a.action];
+  const prep = a.action === "borrow" || a.action === "withdraw" || a.action === "withdraw_collateral" ? "from" : "in";
+  return `${verb} ${amount} ${prep} ${a.marketName}`;
+}
+
+/** A lending note for the person, or for an agent's owner, who also gets it as a push. */
+async function notifyLending(userId: string, message: string, push: boolean) {
+  try {
+    const user = await db().query.users.findFirst({ where: eq(schema.users.id, userId) });
+    if (!user) return;
+    const owner = user.agentOwnerId;
+    await notify(owner ?? userId, { type: "lending_update", message: owner ? `${user.username}: ${message}` : message, actorId: owner ? user.id : null, link: "/lend" }, { push: push || !!owner });
+  } catch (err) {
+    logger.warn({ err: err instanceof Error ? err.message : err }, "lending notification failed");
+  }
+}
+
+/** A loan is flagged once its health factor falls under this, a little above where borrowing stops. */
+const HEALTH_WARN = 1.15;
+const HEALTH_WARN_EVERY_S = 6 * 3600;
+
+/**
+ * Worker: warns anyone whose stock-backed loan is getting close to liquidation, at most every six hours per loan.
+ * Morpho liquidates at a health factor of 1.0, and stocks can gap at the open, so the warning comes early.
+ */
+export async function watchLoanHealth(): Promise<number> {
+  const borrowers = await db()
+    .selectDistinct({ userId: schema.lendingActions.userId })
+    .from(schema.lendingActions)
+    .where(and(eq(schema.lendingActions.action, "borrow"), eq(schema.lendingActions.status, "done")));
+  let warned = 0;
+  for (const { userId } of borrowers) {
+    const summary = await lendingSummary(userId).catch(() => null);
+    for (const p of summary?.positions ?? []) {
+      if (p.healthFactor === null || D(p.borrowedUsd).lte(0) || p.healthFactor >= HEALTH_WARN) continue;
+      const key = `lending:health-warned:${userId}:${p.market.id}`;
+      if (!(await redis().set(key, "1", "EX", HEALTH_WARN_EVERY_S, "NX"))) continue;
+      await notifyLending(userId, `Your ${p.market.name} loan is close to liquidation: health ${p.healthFactor.toFixed(2)}, liquidated at 1.00. Repay some or add collateral.`, true);
+      warned += 1;
+    }
+  }
+  return warned;
+}
+
 /** Runs one lending move from the user's own wallet, through the gasless path that carries Front Run's Builder Code. */
 export async function performLendingAction(userId: string, input: LendingActionInput, opts: { agentReason?: string } = {}): Promise<LendingActionView> {
   if (isPaperMode()) throw conflict("live_only", "Lending works with real USDC only, so it's off in paper mode.");
@@ -379,7 +426,9 @@ export async function performLendingAction(userId: string, input: LendingActionI
       }
       const [done] = await db().update(schema.lendingActions).set({ status: "done", txHash: lastHash }).where(eq(schema.lendingActions.id, row!.id)).returning();
       await db().insert(schema.auditLog).values({ userId, action: `lending_${input.action}`, detail: { id: row!.id, market: input.marketId, amount: plan.amount, asset: plan.asset, tx: lastHash } });
-      return toView(done!);
+      const view = toView(done!);
+      await notifyLending(userId, `${actionLine(view)}.`, false);
+      return view;
     } catch (err) {
       const message = friendlyError(err);
       logger.warn({ userId, action: input.action, err: err instanceof Error ? err.message.slice(0, 300) : err }, "lending action failed");

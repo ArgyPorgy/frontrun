@@ -1182,6 +1182,17 @@ describe("thesis outcomes and leaderboard", () => {
     expect(profile.stats.right).toBe(5);
   });
 
+  it("lists someone with no score yet as not scored, so new traders still show up", async () => {
+    const good = await loginFunded("goodcaller");
+    await closeOne(good.client, "2", "3");
+    await loginFunded("brandnew");
+    const board = await new ApiClient({ baseUrl }).leaderboard();
+    const fresh = board.newcomers.map((n) => n.user.username);
+    expect(fresh).toContain("brandnew");
+    expect(fresh).not.toContain("goodcaller");
+    expect(board.newcomers.find((n) => n.user.username === "brandnew")!.trades).toBe(0);
+  });
+
   it("judges on the money made, not the price since posting", async () => {
     const { client } = await loginFunded("realcaller");
     await setPrice("arc", TOKEN_A, "2");

@@ -27,7 +27,11 @@ function MoneySheet({ agent, kind, onClose }: { agent: AgentDetailView; kind: "f
     mutationFn: async () => {
       if (kind === "withdraw") await api.withdrawFromAgent(agent.id, amount);
       else if (config.tradingMode === "paper") await api.fundAgentPaper(agent.id, amount);
-      else await wallet.sendUsdc(agent.wallet.evm, amount);
+      else {
+        // Base gas is paid in ETH, which people don't hold. The app's gas wallet tops theirs up first, as it does for withdrawals.
+        await api.prepareWithdrawal().catch(() => undefined);
+        await wallet.sendUsdc(agent.wallet.evm, amount);
+      }
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["agents"] });

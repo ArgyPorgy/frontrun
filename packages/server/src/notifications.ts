@@ -14,6 +14,7 @@ export interface NotifyInput {
   tradeId?: string | null;
   tokenChain?: string | null;
   tokenAddr?: string | null;
+  link?: string | null;
 }
 
 let vapidConfigured = false;
@@ -28,6 +29,7 @@ function pushReady(): boolean {
 }
 
 function pushUrl(input: NotifyInput): string {
+  if (input.link) return input.link;
   // What someone you follow did is a reason to look at the token, where it can be bought.
   if (input.type === "thesis_posted" && input.tokenChain && input.tokenAddr) return `/token/${input.tokenChain}/${input.tokenAddr}?thesis=${input.thesisId}`;
   if (input.thesisId) return `/thesis/${input.thesisId}`;
@@ -74,6 +76,7 @@ async function rowToView(row: typeof schema.notifications.$inferSelect, actor: U
     actor,
     thesisId: row.thesisId,
     tradeId: row.tradeId,
+    link: row.link,
     token,
     message: row.message,
     createdAt: row.createdAt.toISOString(),
@@ -93,6 +96,7 @@ export async function notify(userId: string, input: NotifyInput, opts: { push?: 
       tradeId: input.tradeId ?? null,
       tokenChain: input.tokenChain ?? null,
       tokenAddr: input.tokenAddr ?? null,
+      link: input.link ?? null,
     })
     .returning();
   if (!row) return;

@@ -390,6 +390,8 @@ export const notifications = pgTable("notifications", {
   tokenAddr: text("token_addr"),
   /** Set on fills, so the notification can open that trade's result. */
   tradeId: uuid("trade_id").references(() => trades.id, { onDelete: "set null" }),
+  /** Where it opens, for notifications about things other than a token or thesis, like a perp or a loan. */
+  link: text("link"),
   message: text("message").notNull(),
   readAt: ts("read_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
