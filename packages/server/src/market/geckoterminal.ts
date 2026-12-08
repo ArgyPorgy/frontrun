@@ -46,16 +46,21 @@ const KEY_SPENT_KEY = "gecko:key-spent";
 const KEY_SPENT_SECONDS = 6 * 3600;
 
 /**
- * A CoinGecko key, if set, is spent on chart history only, at most this many calls a day, so a free Demo key's
- * 10,000 a month lasts the month. Lists, trades and holder data always use the keyless API: in November list
- * refreshes alone used up the Demo key in hours.
+ * A key's monthly calls are spread evenly over the days, so they last the month: in November a Demo key ran out
+ * in hours because list refreshes spent it freely. Charts may use a whole day's share. Lists, trades and holder
+ * data may use half of it, and only on a paid key; past that, or on a free Demo key, they go keyless.
  */
-const KEYED_CALLS_PER_DAY = 300;
+function monthlyCalls(): number {
+  const e = env();
+  return e.COINGECKO_MONTHLY_CALLS ?? (e.COINGECKO_PLAN === "pro" ? 100_000 : 10_000);
+}
 
-async function keyedBudgetLeft(): Promise<boolean> {
-  const day = new Date().toISOString().slice(0, 10);
-  const used = Number((await redis().get(`gecko:keyed:${day}`)) ?? 0);
-  return used < KEYED_CALLS_PER_DAY;
+export function keyedDailyBudget(): number {
+  return Math.floor(monthlyCalls() / 31);
+}
+
+async function keyedUsedToday(): Promise<number> {
+  return Number((await redis().get(`gecko:keyed:${new Date().toISOString().slice(0, 10)}`)) ?? 0);
 }
 
 async function countKeyedCall() {
@@ -64,11 +69,13 @@ async function countKeyedCall() {
   if (n === 1) await redis().expire(key, 2 * 86_400);
 }
 
-async function activeConfig(keyed = false): Promise<GeckoConfig> {
+async function activeConfig(priority: GeckoPriority): Promise<GeckoConfig> {
   const config = geckoConfig();
-  if (!keyed || config.name === "keyless") return KEYLESS;
+  if (config.name === "keyless") return KEYLESS;
+  if (priority === "background" && config.name !== "pro") return KEYLESS;
   if (await redis().exists(KEY_SPENT_KEY)) return KEYLESS;
-  return (await keyedBudgetLeft()) ? config : KEYLESS;
+  const share = priority === "background" ? 0.5 : 1;
+  return (await keyedUsedToday()) < keyedDailyBudget() * share ? config : KEYLESS;
 }
 
 /** CoinGecko's "monthly call limit reached" answer, as opposed to a brief per-minute 429. */
@@ -81,9 +88,14 @@ export function geckoPlan(): "keyless" | "demo" | "pro" {
   return e.COINGECKO_API_KEY ? e.COINGECKO_PLAN : "keyless";
 }
 
-/** How often the worker refreshes one market list. Lists always use the keyless API, so they keep its pace. */
+/**
+ * How often the worker refreshes one market list. On a paid key lists may take up to 40% of a day's calls, never
+ * faster than every 20 seconds. Otherwise they're keyless and keep that API's pace.
+ */
 export function geckoRefreshMs(): number {
-  return KEYLESS.refreshMs;
+  if (geckoConfig().name !== "pro") return KEYLESS.refreshMs;
+  const perDay = keyedDailyBudget() * 0.4;
+  return Math.max(20_000, Math.ceil(86_400_000 / Math.max(perDay, 1)));
 }
 
 const COOLDOWN_KEY = "gecko:cooldown";
@@ -109,16 +121,16 @@ async function takeBudget(priority: GeckoPriority, config: GeckoConfig) {
   if (used > limit) throw new GeckoBusyError();
 }
 
-export async function geckoSaturated(keyed = false): Promise<boolean> {
+export async function geckoSaturated(priority: GeckoPriority = "interactive"): Promise<boolean> {
   const r = redis();
-  const config = await activeConfig(keyed);
+  const config = await activeConfig(priority);
   if (await r.exists(`${COOLDOWN_KEY}:${config.name}`)) return true;
   const used = Number((await r.get(`gecko:window:${config.name}:${Math.floor(Date.now() / 60_000)}`)) ?? 0);
   return used >= config.perMinute;
 }
 
-async function gecko<T>(path: string, priority: GeckoPriority = "interactive", keyed = false): Promise<T> {
-  const config = await activeConfig(keyed);
+async function gecko<T>(path: string, priority: GeckoPriority = "interactive", retried = false): Promise<T> {
+  const config = retried ? KEYLESS : await activeConfig(priority);
   await takeBudget(priority, config);
   if (config.name !== "keyless") await countKeyedCall();
   try {
@@ -126,7 +138,7 @@ async function gecko<T>(path: string, priority: GeckoPriority = "interactive", k
   } catch (err) {
     if (config.name !== "keyless" && isKeyQuotaSpent(err)) {
       await redis().set(KEY_SPENT_KEY, "1", "EX", KEY_SPENT_SECONDS);
-      return gecko<T>(path, priority, false);
+      return gecko<T>(path, priority, true);
     }
     if (err instanceof HttpError && err.status === 429) {
       await redis().set(`${COOLDOWN_KEY}:${config.name}`, "1", "EX", COOLDOWN_SECONDS);
@@ -243,7 +255,6 @@ export async function fetchCandles(chain: ChainKey, pool: string, tf: Timeframe,
   const data = await gecko<{ data?: { attributes?: { ohlcv_list?: number[][] } } }>(
     `/networks/${slug}/pools/${pool}/ohlcv/${unit}?aggregate=${aggregate}&limit=${limit}&currency=usd&token=base`,
     "interactive",
-    true,
   );
   const rows = data.data?.attributes?.ohlcv_list ?? [];
   // The API returns newest first; charts need oldest first.

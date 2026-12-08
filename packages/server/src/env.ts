@@ -56,6 +56,11 @@ const schema = z.object({
   LIFI_INTEGRATOR: z.string().default("frontrun"),
   COINGECKO_API_KEY: optional,
   COINGECKO_PLAN: z.enum(["demo", "pro"]).default("demo"),
+  /** The key's monthly call credit, spread over the days. Defaults to 10,000 on demo and 100,000 on pro. */
+  COINGECKO_MONTHLY_CALLS: optional.transform((v) => {
+    const n = Number(v);
+    return v && Number.isFinite(n) && n > 0 ? Math.floor(n) : undefined;
+  }),
 
   ARC_RPC_URL: z.string().default("https://rpc.mainnet.arc.io"),
   ROBINHOOD_RPC_URL: optional,
