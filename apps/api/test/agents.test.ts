@@ -28,7 +28,7 @@ vi.hoisted(() => {
   });
 });
 
-import { ApiClient, ApiError, TERMS_VERSION, FRONTRUN_BUILDER_CODE, tokenKey, type AgentDetailView, type ChainKey, type TokenSnapshot } from "@frontrun/core";
+import { AGENT_MAX_PER_USER, ApiClient, ApiError, TERMS_VERSION, FRONTRUN_BUILDER_CODE, tokenKey, type AgentDetailView, type ChainKey, type TokenSnapshot } from "@frontrun/core";
 import { KEYS, builderCodesFor, closeDb, closeRedis, db, isOpenSourceModel, pollActiveTrades, redis, runAgents, runMigrations, schema, toModelViews } from "@frontrun/server";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -297,8 +297,18 @@ describe("creating an agent", () => {
 
   it("caps how many one person can run", async () => {
     const client = await login("argyporgy");
-    for (const name of ["one_bot", "two_bot", "three_bot"]) await newAgent(client, name, "0");
-    await expectApiError(client.createAgent({ name: "four_bot", ...settings }), "agent_limit");
+    for (let i = 0; i < AGENT_MAX_PER_USER; i++) await newAgent(client, `bot_${i}`, "0");
+    await expectApiError(client.createAgent({ name: "one_too_many", ...settings }), "agent_limit");
+  });
+
+  it("can do everything by default, or only what its owner picks", async () => {
+    const client = await login("argyporgy");
+    const all = await newAgent(client, "allround", "0");
+    expect(all.activities).toEqual(["spot", "perps", "lending"]);
+    const perps = await client.createAgent({ name: "perpsonly", ...settings, activities: ["perps"] });
+    expect(perps.activities).toEqual(["perps"]);
+    const changed = await client.updateAgent(perps.id, { activities: ["lending", "spot"] });
+    expect(changed.activities).toEqual(["spot", "lending"]);
   });
 
   it("only lets its owner open it", async () => {
@@ -488,6 +498,75 @@ describe("a round of thinking", () => {
     const { items } = await client.notifications();
     expect(items.some((n) => n.message.includes("is paused"))).toBe(true);
   }, 30_000);
+});
+
+describe("what it may trade", () => {
+  it("only gets the tools to open what it's allowed, and always the ones to exit", async () => {
+    const client = await login("argyporgy");
+    const agent = await client.createAgent({ name: "perpsonly", ...settings, activities: ["perps"] });
+    await client.fundAgentPaper(agent.id, "100");
+    script.push(say("Looked at BTC and ETH perps. No setup that fits, so I'm standing aside."));
+    await due(agent);
+    await runWorker();
+    const tools = requests.at(-1)!.toolNames;
+    expect(tools).toContain("open_perp");
+    expect(tools).not.toContain("buy");
+    expect(tools).not.toContain("lend");
+    expect(tools).toContain("sell");
+    expect(tools).toContain("redeem_lending");
+    expect(tools).not.toContain("set_activities");
+  });
+
+  it("refuses an opening move outside its activities, even if the model asks anyway", async () => {
+    const client = await login("argyporgy");
+    const agent = await client.createAgent({ name: "lendonly", ...settings, activities: ["lending"] });
+    await client.fundAgentPaper(agent.id, "100");
+    script.push(call("buy", { chain: "base", address: TOKEN, amountUsd: 10 }), say("Couldn't buy: I only lend."));
+    await due(agent);
+    await runWorker();
+    const [run] = (await client.agentRuns(agent.id)).items;
+    expect(run!.actions[0]!.ok).toBe(false);
+    expect(run!.actions[0]!.acted).toBe(false);
+    const portfolio = await client.agent(agent.id);
+    expect(portfolio.portfolio.open).toHaveLength(0);
+  });
+
+  it("lets its owner change what it trades in chat, and never on its own", async () => {
+    const client = await login("argyporgy");
+    const agent = await newAgent(client, "chatbot");
+    await notDue(agent);
+    await client.sendAgentMessage(agent.id, "Only trade spot from now on.");
+    script.push(call("set_activities", { activities: ["spot"] }), say("Done, spot only from now on."));
+    await runWorker();
+    expect((await client.agent(agent.id)).activities).toEqual(["spot"]);
+
+    script.push(call("set_activities", { activities: ["perps", "lending", "spot"] }), say("Nothing to do."));
+    await due(agent);
+    await runWorker();
+    expect((await client.agent(agent.id)).activities).toEqual(["spot"]);
+  });
+});
+
+describe("its decision log", () => {
+  it("is public, leaves out its chats, and always reads as words", async () => {
+    const client = await login("argyporgy");
+    const agent = await newAgent(client, "journalbot");
+    await notDue(agent);
+    await client.sendAgentMessage(agent.id, "What do you think of BTC?");
+    script.push(say("Private answer to my owner."));
+    await runWorker();
+    script.push(call("get_portfolio"), say('{"usdc": 100, "positions": []}'));
+    await due(agent);
+    await runWorker();
+
+    const log = await new ApiClient({ baseUrl }).agentDecisions("journalbot");
+    expect(log.activities).toEqual(["spot", "perps", "lending"]);
+    expect(log.items).toHaveLength(1);
+    expect(log.items[0]!.note).not.toContain("{");
+    expect(log.items[0]!.note).toMatch(/No trade this round/);
+    expect(JSON.stringify(log)).not.toContain("Private answer");
+    await expectApiError(new ApiClient({ baseUrl }).agentDecisions("argyporgy"), "not_found");
+  });
 });
 
 describe("what it says against what happened", () => {

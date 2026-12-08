@@ -1,7 +1,13 @@
 import type { PerpPositionView } from "./perps";
 import type { OrderView, PortfolioView, UserSummary } from "./types";
 
-export const AGENT_MAX_PER_USER = 3;
+/** Unfunded agents never think, so they cost nothing; this only keeps one account from flooding the board. */
+export const AGENT_MAX_PER_USER = 5;
+
+/** What an agent may open. Exits stay available whatever this says, so narrowing it never traps a position. */
+export const AGENT_ACTIVITIES = ["spot", "perps", "lending"] as const;
+export type AgentActivity = (typeof AGENT_ACTIVITIES)[number];
+export const AGENT_ACTIVITY_LABELS: Record<AgentActivity, string> = { spot: "Spot", perps: "Perps", lending: "Lending" };
 export const AGENT_MIN_TRADE_USD = "1";
 export const AGENT_MAX_TRADE_USD = "100";
 export const AGENT_MAX_DAILY_USD = "1000";
@@ -32,6 +38,7 @@ export interface AgentView {
   wallet: { evm: string; solana: string | null };
   model: string;
   strategy: string;
+  activities: AgentActivity[];
   enabled: boolean;
   perTradeUsd: string;
   dailyLimitUsd: string;
@@ -57,11 +64,20 @@ export interface PublicAgentView {
   user: UserSummary;
   owner: UserSummary;
   model: string;
+  activities: AgentActivity[];
   enabled: boolean;
   lastRunAt: string | null;
   balanceUsd: string;
   score: number | null;
   closed: number;
+}
+
+/** One of an agent's own rounds, as anyone can see it: what it decided and what it did. Chats stay private. */
+export interface AgentDecisionView {
+  id: string;
+  at: string;
+  note: string;
+  actions: Array<{ tool: string; summary: string; ok: boolean; acted: boolean }>;
 }
 
 export interface AgentsView {

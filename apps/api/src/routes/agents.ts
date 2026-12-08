@@ -9,6 +9,8 @@ import {
   listAgentRuns,
   listAgents,
   listPublicAgents,
+  agentDecisionsFor,
+  notFound,
   runAgentNow,
   sendAgentMessage,
   updateAgent,
@@ -28,6 +30,14 @@ export async function registerAgentRoutes(app: FastifyInstance) {
 
   // Every deployed agent, for anyone, signed in or not. Owner-only details stay behind /v1/agents/:id.
   app.get("/v1/agents/all", async () => ({ items: await listPublicAgents() }));
+
+  // An agent's decision log and what it may trade, public like its trades. Its chat with its owner stays private.
+  app.get("/v1/users/:username/agent-decisions", async (req) => {
+    const { username } = z.object({ username: z.string().min(1).max(40) }).parse(req.params);
+    const view = await agentDecisionsFor(username);
+    if (!view) throw notFound("Agent");
+    return view;
+  });
 
   app.post("/v1/agents", { config: { rateLimit: { max: 10, timeWindow: "1 hour" } } }, async (req) => {
     const user = await requireTrader(req);

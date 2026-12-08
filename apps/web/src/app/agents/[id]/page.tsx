@@ -197,7 +197,7 @@ export default function AgentPage() {
     onError: (err) => toast(errorMessage(err), { tone: "bad" }),
   });
   const edit = useMutation({
-    mutationFn: ({ model, strategy, perTradeUsd, dailyLimitUsd, thinkEveryMinutes }: AgentFormValues) => api.updateAgent(id, { model, strategy, perTradeUsd, dailyLimitUsd, thinkEveryMinutes }),
+    mutationFn: ({ model, strategy, activities, perTradeUsd, dailyLimitUsd, thinkEveryMinutes }: AgentFormValues) => api.updateAgent(id, { model, strategy, activities, perTradeUsd, dailyLimitUsd, thinkEveryMinutes }),
     onSuccess: () => {
       setEditError(null);
       setEditing(false);

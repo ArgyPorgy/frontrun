@@ -341,6 +341,8 @@ export const agents = pgTable("agents", {
   perTradeUsd: usd("per_trade_usd").notNull(),
   dailyLimitUsd: usd("daily_limit_usd").notNull(),
   thinkEveryMinutes: integer("think_every_minutes").notNull().default(60),
+  /** What it may open: spot, perps, lending. Its owner sets this, at creation, in settings, or by telling it in chat. */
+  activities: text("activities").array().notNull().default(sql`ARRAY['spot','perps','lending']::text[]`),
   nextRunAt: ts("next_run_at"),
   lastRunAt: ts("last_run_at"),
   /** Runs that have failed in a row. Enough of these pauses it, so a broken model can't keep billing. */

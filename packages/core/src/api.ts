@@ -1,5 +1,5 @@
 import type { ChainKey } from "./chains";
-import type { AgentDetailView, AgentMessageView, AgentModelView, AgentRunView, AgentsView, PublicAgentView } from "./agents";
+import type { AgentActivity, AgentDecisionView, AgentDetailView, AgentMessageView, AgentModelView, AgentRunView, AgentsView, PublicAgentView } from "./agents";
 import type { OrderType } from "./routing";
 import type { LendingActionInput, LendingActionView, LendingMarketView, LendingPositionView, LendingSummaryView } from "./lending";
 import type { StocksView } from "./stocks";
@@ -195,6 +195,7 @@ export class ApiClient {
   userPositions = (username: string) => this.request<{ open: PortfolioView["open"]; closed: PortfolioView["closed"] }>("GET", `/v1/users/${username}/positions`);
   agents = () => this.request<AgentsView>("GET", "/v1/agents");
   allAgents = () => this.request<{ items: PublicAgentView[] }>("GET", "/v1/agents/all");
+  agentDecisions = (username: string) => this.request<{ activities: AgentActivity[]; items: AgentDecisionView[] }>("GET", `/v1/users/${encodeURIComponent(username)}/agent-decisions`);
   agentModels = () => this.request<{ items: AgentModelView[] }>("GET", "/v1/agents/models");
   createAgent = (body: CreateAgentInput) => this.request<AgentDetailView>("POST", "/v1/agents", { body });
   agent = (id: string) => this.request<AgentDetailView>("GET", `/v1/agents/${id}`);

@@ -1,0 +1,1 @@
+ALTER TABLE "agents" ADD COLUMN "activities" text[] DEFAULT ARRAY['spot','perps','lending']::text[] NOT NULL;

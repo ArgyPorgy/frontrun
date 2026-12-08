@@ -1,6 +1,6 @@
 "use client";
 
-import { AGENT_STRATEGY_PRESETS,
+import { AGENT_ACTIVITIES, AGENT_ACTIVITY_LABELS, type AgentActivity, AGENT_STRATEGY_PRESETS,
   AGENT_DAILY_MODEL_USD,
   AGENT_DEFAULT_DAILY_USD,
   AGENT_DEFAULT_THINK_MINUTES,
@@ -140,6 +140,7 @@ export interface AgentFormValues {
   name: string;
   model: string;
   strategy: string;
+  activities: AgentActivity[];
   perTradeUsd: string;
   dailyLimitUsd: string;
   thinkEveryMinutes: number;
@@ -161,6 +162,8 @@ export function AgentForm({ agent, submitLabel, pending, error, onSubmit }: { ag
   const [name, setName] = useState("");
   const [model, setModel] = useState(agent?.model ?? "anthropic/claude-haiku-5.5");
   const [strategy, setStrategy] = useState(agent?.strategy ?? "");
+  const [activities, setActivities] = useState<AgentActivity[]>(agent?.activities ?? [...AGENT_ACTIVITIES]);
+  const toggle = (a: AgentActivity) => setActivities((now) => (now.includes(a) ? (now.length > 1 ? now.filter((x) => x !== a) : now) : AGENT_ACTIVITIES.filter((x) => x === a || now.includes(x))));
   const [perTradeUsd, setPerTradeUsd] = useState(agent?.perTradeUsd ?? AGENT_DEFAULT_TRADE_USD);
   const [dailyLimitUsd, setDailyLimitUsd] = useState(agent?.dailyLimitUsd ?? AGENT_DEFAULT_DAILY_USD);
   const [thinkEveryMinutes, setThinkEveryMinutes] = useState<number>(agent?.thinkEveryMinutes ?? AGENT_DEFAULT_THINK_MINUTES);
@@ -182,7 +185,7 @@ export function AgentForm({ agent, submitLabel, pending, error, onSubmit }: { ag
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) onSubmit({ name, model, strategy: strategy.trim(), perTradeUsd, dailyLimitUsd, thinkEveryMinutes });
+        if (ready) onSubmit({ name, model, strategy: strategy.trim(), activities, perTradeUsd, dailyLimitUsd, thinkEveryMinutes });
       }}
     >
       {!agent && (
@@ -209,6 +212,25 @@ export function AgentForm({ agent, submitLabel, pending, error, onSubmit }: { ag
         </div>
         <textarea value={strategy} onChange={(e) => setStrategy(e.target.value)} rows={4} maxLength={2000} placeholder="For example: look for rising volume and deep liquidity. Take profit around +40%, cut losers at -15%." className={`${inputClass} resize-none`} />
       </Field>
+      <div className="mt-4">
+        <p className="text-sm font-medium">What it can trade</p>
+        <div className="mt-1.5 flex gap-1.5" role="group" aria-label="What it can trade">
+          {AGENT_ACTIVITIES.map((a) => (
+            <button
+              key={a}
+              type="button"
+              aria-pressed={activities.includes(a)}
+              onClick={() => toggle(a)}
+              className={`rounded-full border px-3 py-1 text-sm ${activities.includes(a) ? "border-signal bg-signal/10 text-signal" : "border-line text-muted hover:text-fg"}`}
+            >
+              {AGENT_ACTIVITY_LABELS[a]}
+            </button>
+          ))}
+        </div>
+        <span className="mt-1 block text-xs text-faint">
+          It picks among these on its own. You can change this here or just tell it in chat. Closing what it already holds is always allowed.
+        </span>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Most per trade">
           <input value={perTradeUsd} onChange={(e) => setPerTradeUsd(e.target.value)} inputMode="decimal" className={`num ${inputClass}`} />
@@ -237,5 +259,18 @@ export function AgentForm({ agent, submitLabel, pending, error, onSubmit }: { ag
         {pending ? "One moment…" : submitLabel}
       </Button>
     </form>
+  );
+}
+
+/** What an agent may open, as small labels. */
+export function ActivityChips({ activities }: { activities: readonly AgentActivity[] }) {
+  return (
+    <span className="inline-flex flex-wrap gap-1">
+      {activities.map((a) => (
+        <span key={a} className="rounded-full border border-line px-2 py-px text-[11px] text-muted">
+          {AGENT_ACTIVITY_LABELS[a]}
+        </span>
+      ))}
+    </span>
   );
 }

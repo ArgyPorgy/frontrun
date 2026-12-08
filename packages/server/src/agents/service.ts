@@ -18,7 +18,7 @@ import {
   type AgentView,
   type CreateAgentInput,
   type ExecStep,
-  type UpdateAgentInput, type PublicAgentView, HOME_CHAIN, HOME_USDC, HOME_USDC_DECIMALS } from "@frontrun/core";
+  type UpdateAgentInput, type PublicAgentView, type AgentDecisionView, type AgentActivity, AGENT_ACTIVITIES, HOME_CHAIN, HOME_USDC, HOME_USDC_DECIMALS } from "@frontrun/core";
 import { alias } from "drizzle-orm/pg-core";
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { encodeFunctionData, erc20Abi, type Hex } from "viem";
@@ -51,6 +51,12 @@ function unavailableReason(user: { username: string; agentOwnerId?: string | nul
   if (!modelGatewayConfigured()) return "AI models aren't connected on this server yet.";
   if (!isPaperMode() && !serverSigningConfigured()) return "Server signing isn't set up on this server yet.";
   return null;
+}
+
+/** Known activities only, in a fixed order, and never none: an agent with nothing allowed would just sit there. */
+export function cleanActivities(raw: readonly string[] | null | undefined): AgentActivity[] {
+  const set = new Set((raw ?? []).filter((a): a is AgentActivity => (AGENT_ACTIVITIES as readonly string[]).includes(a)));
+  return set.size ? AGENT_ACTIVITIES.filter((a) => set.has(a)) : [...AGENT_ACTIVITIES];
 }
 
 function checkLimits(perTradeUsd: string, dailyLimitUsd: string) {
@@ -91,6 +97,7 @@ async function toView(agent: AgentRow, user: UserRow): Promise<AgentView> {
     wallet: { evm: wallets.evmAddress, solana: wallets.solanaAddress },
     model: agent.model,
     strategy: agent.strategy,
+    activities: cleanActivities(agent.activities),
     enabled: agent.enabled,
     perTradeUsd: D(agent.perTradeUsd).toFixed(),
     dailyLimitUsd: D(agent.dailyLimitUsd).toFixed(),
@@ -134,6 +141,7 @@ export async function listPublicAgents(): Promise<PublicAgentView[]> {
         user: toSummary(user),
         owner: toSummary(owner),
         model: agent.model,
+        activities: cleanActivities(agent.activities),
         enabled: agent.enabled,
         lastRunAt: agent.lastRunAt?.toISOString() ?? null,
         balanceUsd: D(balance.usdc).toFixed(),
@@ -218,7 +226,7 @@ export async function createAgent(owner: UserRow, input: CreateAgentInput): Prom
     await grantAgent(user.id, input.perTradeUsd, input.dailyLimitUsd);
     const [agent] = await db()
       .insert(schema.agents)
-      .values({ userId: user.id, ownerId: owner.id, model: input.model, strategy: input.strategy, perTradeUsd: input.perTradeUsd, dailyLimitUsd: input.dailyLimitUsd, thinkEveryMinutes: input.thinkEveryMinutes, nextRunAt: new Date() })
+      .values({ userId: user.id, ownerId: owner.id, model: input.model, strategy: input.strategy, activities: cleanActivities(input.activities), perTradeUsd: input.perTradeUsd, dailyLimitUsd: input.dailyLimitUsd, thinkEveryMinutes: input.thinkEveryMinutes, nextRunAt: new Date() })
       .returning();
     await db().insert(schema.auditLog).values({ userId: owner.id, action: "agent_created", detail: { agentId: agent!.id, model: input.model } });
     await follow(owner.id, user.username);
@@ -247,6 +255,7 @@ export async function updateAgent(owner: { id: string }, id: string, input: Upda
     .set({
       ...(input.model ? { model: input.model } : {}),
       ...(input.strategy ? { strategy: input.strategy } : {}),
+      ...(input.activities ? { activities: cleanActivities(input.activities) } : {}),
       ...(input.thinkEveryMinutes ? { thinkEveryMinutes: input.thinkEveryMinutes } : {}),
       ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
       ...(resumed ? { nextRunAt: new Date(), failures: 0 } : {}),
@@ -259,6 +268,38 @@ export async function updateAgent(owner: { id: string }, id: string, input: Upda
   if (input.perTradeUsd || input.dailyLimitUsd) await grantAgent(user.id, perTradeUsd, dailyLimitUsd);
   await db().insert(schema.auditLog).values({ userId: owner.id, action: "agent_updated", detail: { agentId: id, ...input } });
   return agentDetail(owner, id);
+}
+
+/** The owner, in chat, changes what the agent may open. The agent calls this through its set_activities tool. */
+export async function setAgentActivities(agentId: string, activities: readonly string[]): Promise<AgentActivity[]> {
+  const clean = cleanActivities(activities);
+  await db().update(schema.agents).set({ activities: clean, updatedAt: new Date() }).where(eq(schema.agents.id, agentId));
+  return clean;
+}
+
+/** An agent's own rounds, for anyone: its notes and what it did. Chat runs are its owner's conversation, so they're left out. */
+export async function listAgentDecisions(id: string, limit = 30): Promise<AgentDecisionView[]> {
+  const rows = await db()
+    .select()
+    .from(schema.agentRuns)
+    .where(and(eq(schema.agentRuns.agentId, id), eq(schema.agentRuns.trigger, "schedule"), sql`${schema.agentRuns.finishedAt} is not null`, sql`${schema.agentRuns.error} is null`))
+    .orderBy(desc(schema.agentRuns.createdAt))
+    .limit(limit);
+  return rows.map((r) => ({
+    id: r.id,
+    at: r.createdAt.toISOString(),
+    note: r.summary ?? "",
+    actions: r.actions.map(({ tool, summary, ok, acted }) => ({ tool, summary, ok, acted })),
+  }));
+}
+
+/** An agent's public page: what it may trade and its decision log, looked up by its username. Null for a person. */
+export async function agentDecisionsFor(username: string): Promise<{ activities: AgentActivity[]; items: AgentDecisionView[] } | null> {
+  const user = await db().query.users.findFirst({ where: sql`lower(${schema.users.username}) = lower(${username})` });
+  if (!user?.agentOwnerId || user.isBanned) return null;
+  const agent = await db().query.agents.findFirst({ where: eq(schema.agents.userId, user.id) });
+  if (!agent) return null;
+  return { activities: cleanActivities(agent.activities), items: await listAgentDecisions(agent.id) };
 }
 
 export async function listAgentRuns(owner: { id: string }, id: string): Promise<AgentRunView[]> {

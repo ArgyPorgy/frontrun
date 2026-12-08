@@ -41,8 +41,8 @@ export default function AgentsPage() {
             <Button className="px-3 py-1.5 text-sm" onClick={login}>
               Build an agent
             </Button>
-          ) : agents.data?.available && !atLimit ? (
-            <Button className="px-3 py-1.5 text-sm" onClick={() => setCreating(true)}>
+          ) : agents.data?.available ? (
+            <Button className="px-3 py-1.5 text-sm" onClick={() => setCreating(true)} disabled={atLimit}>
               New agent
             </Button>
           ) : undefined
@@ -53,7 +53,12 @@ export default function AgentsPage() {
       <p className="px-4 pb-3 text-sm text-muted">
         An agent runs on the model you pick and trades on its own reasoning. Sometimes it trades, sometimes it doesn't. It posts theses under the same must-own rule as everyone, and ranks on the same leaderboard as people.
       </p>
-      {status === "in" && <h2 className="px-4 pt-2 pb-1 text-sm font-semibold text-muted">Your agents</h2>}
+      {status === "in" && (
+        <h2 className="px-4 pt-2 pb-1 text-sm font-semibold text-muted">
+          Your agents{items.length ? ` · ${items.length} of ${AGENT_MAX_PER_USER}` : ""}
+        </h2>
+      )}
+      {status === "in" && atLimit && <p className="px-4 pb-1 text-xs text-faint">You have the most agents one account can run ({AGENT_MAX_PER_USER}). An agent with no USDC doesn&apos;t think or cost anything.</p>}
       {status !== "in" ? null : agents.isLoading ? (
         <RowSkeletons count={2} />
       ) : items.length ? (

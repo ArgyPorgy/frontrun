@@ -53,6 +53,7 @@ export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export const agentSettingsSchema = z.object({
   model: z.string().min(3).max(120),
   strategy: z.string().trim().min(10).max(2000),
+  activities: z.array(z.enum(["spot", "perps", "lending"])).min(1).max(3).optional(),
   perTradeUsd: positiveDecimal,
   dailyLimitUsd: positiveDecimal,
   thinkEveryMinutes: z.number().int().positive(),

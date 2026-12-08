@@ -1,4 +1,4 @@
-import { CHAIN_KEYS, D, checkSpendCaps, formatPrice, isValidAddress, liveBadge, tokenKey, type ChainKey, type OrderType, type TradeStatus } from "@frontrun/core";
+import { CHAIN_KEYS, D, checkSpendCaps, formatPrice, isValidAddress, liveBadge, tokenKey, type ChainKey, type OrderType, type TradeStatus, AGENT_ACTIVITIES, AGENT_ACTIVITY_LABELS, type AgentActivity } from "@frontrun/core";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "../db/client";
 import { AppError } from "../errors";
@@ -14,7 +14,7 @@ import type { ToolSpec } from "./models";
 import { LENDING_TOOLS, isLendingTool, runLendingTool } from "./lending-tools";
 import { stocksView } from "../stocks";
 import { PERP_TOOLS, agentPerps, isPerpTool, runPerpTool } from "./perp-tools";
-import { ensureAgentCanTrade, type AgentRow } from "./service";
+import { cleanActivities, ensureAgentCanTrade, setAgentActivities, type AgentRow } from "./service";
 
 /** What's left to do in one round of thinking, so one confused model can't burn through a day's limit in a loop. */
 export interface RunBudget {
@@ -167,6 +167,58 @@ export const AGENT_TOOLS: ToolSpec[] = [
   ...PERP_TOOLS,
   ...LENDING_TOOLS,
 ];
+
+/**
+ * The tools that open something new, by activity. Everything else (the portfolio, research, and every exit: sell,
+ * cancel, close a perp, move a stop, withdraw a loan) stays available, so narrowing an agent never traps a position.
+ */
+const OPENING_TOOLS: Record<AgentActivity, readonly string[]> = {
+  spot: ["list_tokens", "search_tokens", "token_details", "buy", "post_thesis"],
+  perps: ["list_perp_markets", "perp_analysis", "open_perp"],
+  lending: ["list_lending_markets", "lend"],
+};
+const GATED = new Set(Object.values(OPENING_TOOLS).flat());
+const BUY_ORDER_TYPES = new Set(["limit_buy", "stop_buy"]);
+
+const SET_ACTIVITIES_TOOL: ToolSpec = {
+  type: "function",
+  function: {
+    name: "set_activities",
+    description:
+      "Changes what you may open: spot tokens, perps, lending. Call it only when your owner has just told you to in this chat, like \"only trade perps from now on\" or \"you can lend too\". Never on your own. Closing or selling what you already hold stays possible whatever this says.",
+    parameters: {
+      type: "object",
+      properties: { activities: { type: "array", items: { type: "string", enum: [...AGENT_ACTIVITIES] }, description: "Everything you may open from now on, at least one." } },
+      required: ["activities"],
+    },
+  },
+};
+
+/** The tools this agent gets: the ones its activities allow, and set_activities when its owner is talking to it. */
+export function toolsFor(activities: readonly AgentActivity[], trigger: "schedule" | "chat"): ToolSpec[] {
+  const allowed = new Set(activities.flatMap((a) => OPENING_TOOLS[a]));
+  const list = AGENT_TOOLS.filter((t) => !GATED.has(t.function.name) || allowed.has(t.function.name));
+  return trigger === "chat" ? [...list, SET_ACTIVITIES_TOOL] : list;
+}
+
+/** Why a call isn't allowed for this agent, or null. Checked here too, since a model can name a tool it wasn't given. */
+export function activityRefusal(name: string, args: Record<string, unknown>, activities: readonly AgentActivity[], trigger: "schedule" | "chat"): string | null {
+  const named = (list: readonly AgentActivity[]) => list.map((a) => AGENT_ACTIVITY_LABELS[a].toLowerCase()).join(" and ");
+  if (name === "set_activities" && trigger !== "chat") return "Only your owner can change what you trade, by telling you in chat.";
+  const blocked = (AGENT_ACTIVITIES as readonly AgentActivity[]).find((a) => !activities.includes(a) && OPENING_TOOLS[a].includes(name));
+  if (blocked) return `Your owner has you trading ${named(activities)} only, so you can't open ${AGENT_ACTIVITY_LABELS[blocked].toLowerCase()} positions. They can change that by telling you in chat.`;
+  if (name === "place_order" && BUY_ORDER_TYPES.has(String(args.type)) && !activities.includes("spot")) return `Your owner has you trading ${named(activities)} only, so you can't place buy orders on tokens.`;
+  return null;
+}
+
+async function changeActivities(ctx: ToolContext, args: Record<string, unknown>): Promise<ToolOutcome> {
+  const wanted = Array.isArray(args.activities) ? args.activities.map(String) : [];
+  if (!wanted.length) return { result: { error: "Give at least one of spot, perps, lending." }, summary: "Asked to change what it trades without saying what", ok: false, acted: false };
+  const now = await setAgentActivities(ctx.agent.id, wanted);
+  ctx.agent.activities = now;
+  const label = now.map((a) => AGENT_ACTIVITY_LABELS[a]).join(", ");
+  return { result: { activities: now, note: "Saved. It applies from your next round." }, summary: `Now trades: ${label}`, ok: true, acted: true };
+}
 
 function toChain(value: unknown): ChainKey {
   if (typeof value !== "string" || !(CHAIN_KEYS as string[]).includes(value)) throw new AppError(400, "bad_chain", "That isn't a chain this app trades on.");
@@ -467,8 +519,12 @@ export async function runTool(name: string, rawArgs: string, ctx: ToolContext): 
   } catch {
     return { result: { error: "Those arguments weren't valid JSON." }, summary: `Called ${name} with bad arguments`, ok: false, acted: false };
   }
+  const refusal = activityRefusal(name, args, cleanActivities(ctx.agent.activities), ctx.trigger);
+  if (refusal) return { result: { refused: refusal }, summary: `Couldn't use ${plain(name)}: outside what its owner allows`, ok: false, acted: false };
   try {
     switch (name) {
+      case "set_activities":
+        return await changeActivities(ctx, args);
       case "get_portfolio":
         return await portfolio(ctx);
       case "list_tokens":

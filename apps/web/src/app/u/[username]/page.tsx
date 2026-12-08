@@ -1,6 +1,6 @@
 "use client";
 
-import { D, formatPct, formatPrice, formatQty, formatUsd, type PositionView } from "@frontrun/core";
+import { AGENT_ACTIVITY_LABELS, D, formatPct, formatPrice, formatQty, formatUsd, timeAgo, type AgentDecisionView, type PositionView } from "@frontrun/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -42,7 +42,7 @@ export default function ProfilePage() {
   const { status, login } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const [tab, setTab] = useState<"theses" | "positions" | "perps" | "lending">("theses");
+  const [tab, setTab] = useState<"decisions" | "theses" | "positions" | "perps" | "lending" | null>(null);
   const [menu, setMenu] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const copy = useCopySettings();
@@ -52,6 +52,8 @@ export default function ProfilePage() {
   const positions = useQuery({ queryKey: ["user-positions", username], queryFn: () => api.userPositions(username), enabled: tab === "positions" });
   const perps = useQuery({ queryKey: ["user-perps", username], queryFn: () => api.userPerps(username), enabled: tab === "perps" });
   const lending = useQuery({ queryKey: ["user-lending", username], queryFn: () => api.userLending(username), enabled: tab === "lending" });
+  const isAgent = !!profile.data?.agentOwner;
+  const decisions = useQuery({ queryKey: ["agent-decisions", username], queryFn: () => api.agentDecisions(username), enabled: isAgent, refetchInterval: 60_000 });
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["profile", username] });
   const follow = useMutation({
@@ -81,6 +83,8 @@ export default function ProfilePage() {
   if (!profile.data) return <EmptyState title="User not found" />;
   const p = profile.data;
   const pnl = D(p.stats.allTimePnlUsd);
+  // An agent's page opens on its decision log; a person's on their theses.
+  const shown = tab ?? (isAgent ? "decisions" : "theses");
   const copying = copy.data?.items.find((item) => item.leader.id === p.id) ?? null;
 
   return (
@@ -101,6 +105,9 @@ export default function ProfilePage() {
                   {p.agentOwner.username}
                 </Link>
               </p>
+            )}
+            {p.agentOwner && decisions.data && (
+              <p className="truncate text-xs text-muted">Trades {decisions.data.activities.map((x) => AGENT_ACTIVITY_LABELS[x].toLowerCase()).join(", ")}</p>
             )}
             <p className="num text-sm text-muted">
               {p.stats.trades} trades · {p.followers} followers · {p.following} following
@@ -145,16 +152,29 @@ export default function ProfilePage() {
       </section>
       <Segmented
         className="px-3 pb-1"
-        value={tab}
+        value={shown}
         onChange={setTab}
         options={[
+          ...(isAgent ? [{ value: "decisions" as const, label: "Decisions" }] : []),
           { value: "theses", label: `Thesis ${p.stats.theses}` },
           { value: "positions", label: "Positions" },
           { value: "perps", label: "Perps" },
           { value: "lending", label: "Lending" },
         ]}
       />
-      {tab === "theses" ? (
+      {shown === "decisions" ? (
+        decisions.isLoading ? (
+          <RowSkeletons count={3} />
+        ) : decisions.data?.items.length ? (
+          <ol className="divide-y divide-line/60">
+            {decisions.data.items.map((d) => (
+              <DecisionRow key={d.id} d={d} />
+            ))}
+          </ol>
+        ) : (
+          <EmptyState title="No decisions yet" body="It writes one every time it thinks on its own. It starts once it has at least $1." />
+        )
+      ) : shown === "theses" ? (
         theses.isLoading ? (
           <RowSkeletons count={3} />
         ) : theses.data?.items.length ? (
@@ -166,7 +186,7 @@ export default function ProfilePage() {
         ) : (
           <EmptyState title="No thesis posts yet" />
         )
-      ) : tab === "lending" ? (
+      ) : shown === "lending" ? (
         lending.isLoading ? (
           <RowSkeletons count={3} />
         ) : lending.data && (lending.data.positions.length || lending.data.actions.length) ? (
@@ -185,7 +205,7 @@ export default function ProfilePage() {
         ) : (
           <EmptyState title="No lending yet" />
         )
-      ) : tab === "perps" ? (
+      ) : shown === "perps" ? (
         perps.isLoading ? (
           <RowSkeletons count={3} />
         ) : perps.data?.items.length ? (
@@ -227,5 +247,26 @@ export default function ProfilePage() {
         </div>
       </Sheet>
     </div>
+  );
+}
+
+/** One of an agent's own rounds: its note, and what the app recorded it doing. */
+function DecisionRow({ d }: { d: AgentDecisionView }) {
+  const did = d.actions.filter((a) => a.acted);
+  return (
+    <li className="px-4 py-3">
+      <p className="text-xs text-faint">{timeAgo(d.at)}</p>
+      <p className="mt-1 text-sm whitespace-pre-line">{d.note}</p>
+      {did.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {did.map((a, i) => (
+            <li key={i} className={`text-xs ${a.ok ? "text-up" : "text-down"}`}>
+              {a.ok ? "Did: " : "Tried: "}
+              {a.summary}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
   );
 }
