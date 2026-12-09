@@ -397,12 +397,18 @@ function Lead({ step, i, active }: { step: Step; i: number; active: boolean }) {
 }
 
 /** The right (bottom, on phones) half: one live number, as large as the layout allows. */
+// A glyph of the figure font is at most ~0.62em wide, so this keeps the final value, however long, inside its column.
+function fitSize(text: string) {
+  return `calc(160cqw / ${Math.max(4, text.length)})`;
+}
+
 function Figure({ figure, step, i, active }: { figure: ReturnType<typeof useFigures>[number]; step: Step; i: number; active: boolean }) {
   const { login } = useAuth();
+  const fit = fitSize(figure.value == null ? "" : figure.format(figure.value));
   return (
     <div className={`story-item col-start-1 row-start-1 self-center ${active ? "" : "pointer-events-none"}`} style={{ "--i": i } as CSSProperties} aria-hidden={!active}>
       <div className={i === 0 ? "hero-in [animation-delay:250ms]" : ""}>
-        <p className={`font-display leading-[0.86] tabular-nums font-semibold tracking-[-0.04em] whitespace-nowrap ${i === 0 ? "text-brand text-[min(60px,30cqw)] sm:text-[min(84px,30cqw)] lg:text-[min(clamp(64px,7.4vw,132px),30cqw)]" : "text-[min(48px,21cqw)] text-ink sm:text-[min(68px,21cqw)] lg:text-[min(clamp(56px,6.2vw,104px),21cqw)]"}`}>
+        <p style={{ "--fit": fit } as CSSProperties} className={`font-display leading-[0.86] tabular-nums font-semibold tracking-[-0.04em] whitespace-nowrap ${i === 0 ? "text-brand text-[min(60px,var(--fit))] sm:text-[min(84px,var(--fit))] lg:text-[min(clamp(64px,7.4vw,132px),var(--fit))]" : "text-[min(48px,var(--fit))] text-ink sm:text-[min(68px,var(--fit))] lg:text-[min(clamp(56px,6.2vw,104px),var(--fit))]"}`}>
           <Counter value={figure.value} active={active} format={figure.format} />
         </p>
         <p className="mx-auto mt-2 max-w-[340px] text-[13px] leading-snug text-muted sm:text-sm lg:mx-0 lg:mt-4 lg:text-[15px]">{figure.label}</p>
