@@ -12,3 +12,6 @@ apps/web/next-env.d.ts
 *.tsbuildinfo
 .redis
 .logs
+
+# Written by `next dev` for AI coding tools; not used by the app.
+apps/web/AGENTS.md

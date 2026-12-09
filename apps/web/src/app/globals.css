@@ -14,6 +14,7 @@
   --color-up: #35db98;
   --color-down: #eb5271;
   --color-warn: #f5b945;
+  --color-glow: #1c7a47;
 
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -167,3 +168,265 @@ button:disabled,
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * The landing's palette: lime and emerald on near-black, with deep forest glows. It overrides the
+ * app's tokens inside .landing-root only, so every utility on the landing (bg-bg, text-muted,
+ * text-signal, bg-cyan/20…) and every shared component inside it picks it up, and the app keeps
+ * its own colors. On the landing:
+ *   text: ink (primary), muted (secondary), faint (labels and fine print)
+ *   surfaces: bg, surface (cards), raised (rows, inputs), line (borders)
+ *   accents: signal (lime, primary), cyan (emerald, secondary), glow (deep forest, glows only)
+ *   up / down stay the market colors, tuned to sit in the palette.
+ * The --lp-* triplets are the same accents for rgba() in shadows and gradients.
+ */
+.landing-root {
+  --color-bg: #070908;
+  --color-surface: #0c0f0d;
+  --color-raised: #141815;
+  --color-line: #222924;
+  --color-ink: #edf2ec;
+  --color-muted: #9ca59e;
+  --color-faint: #737c75;
+  --color-signal: #a6f08c;
+  --color-signal-ink: #08130a;
+  --color-cyan: #3fcf8e;
+  --color-glow: #1c7a47;
+  --color-up: #63e294;
+  --color-down: #f2657c;
+  --lp-lime: 166, 240, 140;
+  --lp-emerald: 63, 207, 142;
+  --lp-forest: 28, 122, 71;
+}
+.landing-root .bg-signal {
+  background-image: linear-gradient(95deg, #c9f7ad, #a6f08c 45%, #63e294);
+}
+.landing-root .text-brand {
+  background-image: linear-gradient(95deg, #d4f9bd, #a6f08c 40%, #3fcf8e);
+}
+.landing-root ::selection {
+  background: rgba(var(--lp-lime), 0.3);
+}
+
+/* Landing page. Sections fade up as they scroll into view, and back out as they leave, so the
+   page animates in both directions. */
+html:has(.landing-root) {
+  scroll-behavior: smooth;
+  background: #070908;
+}
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 32px, 0);
+  transition:
+    opacity 700ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 1000ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal[data-shown] {
+  opacity: 1;
+  transform: none;
+}
+
+/*
+ * The landing's opening stage. The phone stays in the middle of the screen; --f, set from the scroll
+ * position, runs from 0 to the last step and drives every screen's slide and every caption's fade.
+ * The phone's height is its width × 1.942: a 300 × 602 screen inside a bezel 3.2% of the width.
+ */
+.story-stage {
+  --f: 0;
+  --phone-w: min(72vw, calc((100svh - 330px) * 0.515), 290px);
+  --phone-h: calc(var(--phone-w) * 1.942);
+}
+@media (min-width: 640px) {
+  .story-stage {
+    --phone-w: min(60vw, calc((100svh - 400px) * 0.515), 330px);
+  }
+}
+@media (min-width: 1024px) {
+  .story-stage {
+    --phone-w: min(310px, calc((100svh - 170px) * 0.515));
+  }
+}
+@media (min-width: 1280px) {
+  .story-stage {
+    --phone-w: min(330px, calc((100svh - 170px) * 0.515));
+  }
+}
+/* The next screen slides up over the current one, which sinks back and dims. */
+.story-screen {
+  --d: calc(var(--i) - var(--f));
+  transform: translate3d(0, calc(clamp(0, var(--d), 1) * 100%), 0) scale(calc(1 + clamp(-1, var(--d), 0) * 0.07));
+  box-shadow: 0 -20px 40px rgba(0, 0, 0, 0.55);
+  will-change: transform;
+}
+.story-shade {
+  opacity: calc(clamp(0, calc(var(--d) * -1), 1) * 0.7);
+}
+/* Captions fade and drift with their screen: in from below, out above. */
+.story-item {
+  --d: calc(var(--i) - var(--f));
+  opacity: calc(1 - max(var(--d), calc(var(--d) * -1)) * 2.4);
+  transform: translate3d(0, calc(var(--d) * 44px), 0);
+}
+.story-cue {
+  opacity: calc(1 - var(--f) * 5);
+}
+/* On first load the phone rises into the middle from below. */
+.story-rise {
+  animation: story-rise 1500ms cubic-bezier(0.16, 1, 0.3, 1) 100ms both;
+}
+.story-glow {
+  animation: story-glow 9s ease-in-out infinite;
+}
+.hero-in {
+  animation: rise 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes story-rise {
+  0% {
+    transform: translate3d(0, 45vh, 0) scale(0.92);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes story-glow {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+/*
+ * The "how it works" timeline. --p (0–1) is how much of the line is drawn, from the scroll position;
+ * each step's data-state says whether the line has reached it: idle, done, or active (the latest).
+ * On desktop each step slides in from its own side; on phones they rise like other reveals.
+ * Its colors are the landing palette's: lime for what the line has reached, forest for the glow.
+ */
+.timeline {
+  --tl-accent: var(--lp-lime);
+  --tl-deep: var(--lp-forest);
+}
+@media (min-width: 768px) {
+  .reveal.reveal-left:not([data-shown]) {
+    transform: translate3d(-48px, 0, 0);
+  }
+  .reveal.reveal-right:not([data-shown]) {
+    transform: translate3d(48px, 0, 0);
+  }
+}
+.timeline-fill {
+  clip-path: inset(0 0 calc((1 - var(--p, 0)) * 100%) 0);
+}
+.timeline-head {
+  top: calc(var(--p, 0) * 100%);
+  opacity: min(calc(var(--p, 0) * 30), calc((1 - var(--p, 0)) * 30), 1);
+}
+.timeline-node {
+  color: var(--color-faint);
+  transform: scale(0.8);
+  transition:
+    background-color 500ms ease,
+    border-color 500ms ease,
+    color 500ms ease,
+    transform 600ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.timeline-step:is([data-state="done"], [data-state="active"]) .timeline-node {
+  border-color: rgb(var(--tl-accent));
+  background-color: rgba(var(--tl-accent), 0.14);
+  color: rgb(var(--tl-accent));
+  transform: scale(1);
+}
+.timeline-step[data-state="active"] .timeline-node {
+  background-color: rgb(var(--tl-accent));
+  color: var(--color-signal-ink);
+  box-shadow: 0 0 18px rgba(var(--tl-accent), 0.55);
+  transform: scale(1.15);
+}
+.timeline-ring {
+  opacity: 0;
+}
+.timeline-step[data-state="active"] .timeline-ring {
+  animation: timeline-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.timeline-card {
+  opacity: 0.55;
+  transition:
+    opacity 600ms ease,
+    border-color 600ms ease,
+    box-shadow 600ms ease;
+}
+.timeline-step[data-state="done"] .timeline-card {
+  opacity: 1;
+}
+.timeline-step[data-state="active"] .timeline-card {
+  opacity: 1;
+  border-color: rgba(var(--tl-accent), 0.35);
+  box-shadow:
+    0 0 0 1px rgba(var(--tl-accent), 0.08),
+    0 30px 80px -30px rgba(var(--tl-deep), 0.55);
+}
+.timeline-glow {
+  opacity: 0;
+  transition: opacity 800ms ease;
+}
+.timeline-step[data-state="active"] .timeline-glow {
+  opacity: 1;
+}
+.timeline-icon {
+  transform: scale(0.85) rotate(-10deg);
+  transition:
+    color 500ms ease,
+    background-color 500ms ease,
+    border-color 500ms ease,
+    transform 700ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.timeline-step:is([data-state="done"], [data-state="active"]) .timeline-icon {
+  transform: none;
+  color: rgb(var(--tl-accent));
+  border-color: rgba(var(--tl-accent), 0.3);
+  background-color: rgba(var(--tl-accent), 0.08);
+}
+.timeline-n {
+  transition: color 500ms ease;
+}
+.timeline-step[data-state="active"] .timeline-n {
+  color: rgb(var(--tl-accent));
+}
+.timeline-big {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.08);
+  opacity: 0.5;
+  transform: translate3d(0, 28px, 0);
+  transition:
+    -webkit-text-stroke-color 700ms ease,
+    opacity 800ms ease,
+    transform 900ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.timeline-step:is([data-state="done"], [data-state="active"]) .timeline-big {
+  opacity: 1;
+  transform: none;
+}
+.timeline-step[data-state="active"] .timeline-big {
+  -webkit-text-stroke-color: rgba(var(--tl-accent), 0.55);
+}
+@keyframes timeline-ping {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
