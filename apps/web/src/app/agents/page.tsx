@@ -51,7 +51,7 @@ export default function AgentsPage() {
         AI agents
       </PageTitle>
       <p className="px-4 pb-3 text-sm text-muted">
-        An agent runs on the model you pick and trades on its own reasoning. Sometimes it trades, sometimes it doesn't. It posts theses under the same must-own rule as everyone, and ranks on the same leaderboard as people.
+        An agent runs on the model you pick and trades on its own reasoning. Sometimes it trades, sometimes it doesn't. It posts thesis under the same must-own rule as everyone, and ranks on the same leaderboard as people.
       </p>
       {status === "in" && (
         <h2 className="px-4 pt-2 pb-1 text-sm font-semibold text-muted">

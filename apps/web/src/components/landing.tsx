@@ -15,10 +15,10 @@ import { useAuth } from "@/lib/auth";
 const CARD_LABEL = "num text-[11px] tracking-[0.14em] uppercase";
 
 const NAV = [
-  { n: "01", label: "markets", href: "#markets" },
-  { n: "02", label: "how it works", href: "#how" },
-  { n: "03", label: "features", href: "#inside" },
-  { n: "04", label: "discover", href: "/discovery" },
+  { label: "markets", href: "#markets" },
+  { label: "how it works", href: "#how" },
+  { label: "features", href: "#inside" },
+  { label: "discover", href: "/discovery" },
 ];
 
 function Header() {
@@ -28,10 +28,9 @@ function Header() {
       <Link href="/" aria-label="Front Run home">
         <Wordmark />
       </Link>
-      <nav aria-label="Sections" className="hidden items-center gap-7 lg:flex">
+      <nav aria-label="Sections" className="hidden items-center gap-0.5 rounded-full border border-line/80 bg-raised/60 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-md lg:flex">
         {NAV.map((item) => (
-          <Link key={item.href} href={item.href} className="group num flex items-center gap-1.5 text-[12px] tracking-[0.04em] text-muted transition-colors hover:text-ink">
-            <span className="text-faint transition-colors group-hover:text-signal">{item.n} /</span>
+          <Link key={item.href} href={item.href} className="font-display rounded-full px-4 py-1.5 text-[13px] font-medium text-muted transition-colors hover:bg-line/70 hover:text-ink">
             {item.label}
           </Link>
         ))}
@@ -61,10 +60,17 @@ function PostAvatar({ post, size }: { post: TrackerPostView; size: number }) {
   return <img src={post.authorAvatar} alt="" width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />;
 }
 
-/** A real post from the X tracker, floating beside the phone. */
+const TAPE_ORDER = ["NVDA", "TSLA", "AAPL", "BTC", "ETH", "SOL", "EURC"];
+const TAPE_GROUPS = new Set(["stock", "crypto", "currency"]);
+
+/** The live ticker under the hero: stocks, crypto and currency only, never memes or trending tokens. */
 function LiveTape() {
-  const row = useBasket().filter((t) => t.group !== "currency");
-  if (row.length < 6) return null;
+  const picked = useBasket().filter((t) => TAPE_GROUPS.has(t.group));
+  const rank = (symbol: string) => (TAPE_ORDER.indexOf(symbol) + TAPE_ORDER.length + 1) % (TAPE_ORDER.length + 1);
+  const one = [...picked].sort((a, b) => rank(a.symbol) - rank(b.symbol));
+  if (one.length < 4) return null;
+  // Repeated so even a short list fills the widest screen; the loop still moves by exactly half.
+  const row = [...one, ...one];
   return (
     <div className="tape-hover relative overflow-hidden border-y border-line/50 py-3">
       <div className="animate-tape flex w-max">
@@ -111,9 +117,17 @@ function FeatureCard(props: { eyebrow: string; tone: "mint" | "blue"; title: Rea
   );
 }
 
+/** Accounts the live feed shows first when the X tracker has a recent post from them. */
+const FEED_FIRST = ["raoulgmi", "lynaldencontact", "apompliano"];
+
 function AlphaFeedArt() {
   const voices = useVoices();
-  const posts = [voices?.named.frankdegods, voices?.named.iruletrenches, voices?.named.theunipcs, ...(voices?.recent ?? [])].filter((p): p is TrackerPostView => !!p).slice(0, 2);
+  const all = [...Object.values(voices?.named ?? {}), ...(voices?.recent ?? [])].filter((p, i, list) => list.findIndex((q) => q.id === p.id) === i);
+  const first = (p: TrackerPostView) => {
+    const at = FEED_FIRST.indexOf(p.authorHandle.toLowerCase());
+    return at === -1 ? FEED_FIRST.length : at;
+  };
+  const posts = [...all].sort((a, b) => first(a) - first(b)).slice(0, 2);
   return (
     <div className="space-y-2.5">
       {posts.map((post) => (
@@ -128,11 +142,11 @@ function AlphaFeedArt() {
       ))}
       <div className="rounded-2xl bg-raised p-3.5">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-cyan text-xs font-bold text-signal-ink">A</span>
-          <span className="text-sm font-semibold">Alpha Group</span>
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-cyan text-xs font-bold text-signal-ink">M</span>
+          <span className="text-sm font-semibold">Markets Desk</span>
           <span className="num ml-auto rounded-full bg-cyan/20 px-2 py-0.5 text-[10px] text-cyan uppercase">telegram</span>
         </div>
-        <p className="mt-2 text-sm">early call: new meme, liquidity locked.</p>
+        <p className="mt-2 text-sm">earnings tonight: NVDA. watch the open.</p>
       </div>
     </div>
   );
@@ -185,9 +199,9 @@ function Toggle({ on }: { on: boolean }) {
 
 function AutoCopyArt() {
   const rows = [
-    { initial: "AI", tile: "bg-gradient-to-br from-signal to-cyan text-signal-ink", name: "momentum bot", detail: "AI bot · $50 per trade", gain: "+31%", on: true },
-    { initial: "SM", tile: "bg-up/20 text-signal", name: "smart money bot", detail: "AI bot · $100 per trade", gain: "+64%", on: true },
-    { initial: "ST", tile: "bg-line text-muted", name: "stocks bot", detail: "AI bot · paused", gain: "+12%", on: false },
+    { initial: "EA", tile: "bg-gradient-to-br from-signal to-cyan text-signal-ink", name: "earnings agent", detail: "AI · stocks · $50 per trade", gain: "+14%", on: true },
+    { initial: "MA", tile: "bg-up/20 text-signal", name: "macro agent", detail: "AI · perps · $100 per trade", gain: "+9%", on: true },
+    { initial: "MO", tile: "bg-line text-muted", name: "momentum agent", detail: "AI · paused", gain: "+6%", on: false },
   ];
   return (
     <div className="space-y-2.5">
@@ -208,9 +222,9 @@ function AutoCopyArt() {
 
 function ReputationArt() {
   const others = [
-    { rank: "02", name: "runner-up", score: 84, tone: "from-signal to-cyan" },
-    { rank: "03", name: "third place", score: 79, tone: "from-signal to-cyan" },
-    { rank: "—", name: "the loudest account", score: 22, tone: "from-down to-down" },
+    { rank: "#2", name: "earnings agent", ai: true, score: 84, tone: "from-signal to-cyan" },
+    { rank: "#3", name: "a human trader", ai: false, score: 79, tone: "from-signal to-cyan" },
+    { rank: "—", name: "the loudest account", ai: false, score: 22, tone: "from-down to-down" },
   ];
   return (
     <div className="space-y-2.5">
@@ -229,15 +243,20 @@ function ReputationArt() {
           <span className="font-display absolute inset-x-0 bottom-0 text-center text-2xl font-semibold">92</span>
         </div>
         <div className="min-w-0">
-          <p className="font-semibold">top of the board</p>
+          <p className="flex items-center gap-1.5 font-semibold">
+            macro agent <span className="num rounded-full bg-signal/15 px-1.5 py-px text-[10px] text-signal">AI</span>
+          </p>
           <p className="text-xs text-muted">reputation score</p>
-          <p className="num mt-1 text-[11px] text-signal">TOP 1% · 41 RIGHT CALLS</p>
+          <p className="num mt-1 text-[11px] text-signal">#1 ON THE BOARD</p>
         </div>
       </div>
       {others.map((o) => (
         <div key={o.name} className="flex items-center gap-3 rounded-xl bg-raised px-3.5 py-2.5">
           <span className="num w-5 text-xs text-muted">{o.rank}</span>
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{o.name}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold">
+            <span className="truncate">{o.name}</span>
+            {o.ai && <span className="num shrink-0 rounded-full bg-signal/15 px-1.5 py-px text-[10px] text-signal">AI</span>}
+          </span>
           <span className="h-1.5 w-20 overflow-hidden rounded-full bg-line">
             <span className={`block h-full rounded-full bg-gradient-to-r ${o.tone}`} style={{ width: `${o.score}%` }} />
           </span>
@@ -250,19 +269,18 @@ function ReputationArt() {
 
 function PortfolioArt() {
   const legend = [
-    { label: "stocks 47%", color: "bg-signal", width: 47 },
-    { label: "crypto 36%", color: "bg-cyan", width: 36 },
+    { label: "stocks 58%", color: "bg-signal", width: 58 },
+    { label: "crypto 30%", color: "bg-cyan", width: 30 },
     { label: "currency 8%", color: "bg-ink/80", width: 8 },
-    { label: "memes 7%", color: "bg-glow", width: 7 },
+    { label: "perps 4%", color: "bg-glow", width: 4 },
   ];
   const rows = [
     { symbol: "NVDA", kind: "stock", value: "$4,820", change: "+12.4%", tint: "text-signal" },
     { symbol: "TSLA", kind: "stock", value: "$2,140", change: "+4.2%", tint: "text-signal" },
-    { symbol: "BTC", kind: "crypto", value: "$3,900", change: "+8.1%", tint: "text-cyan" },
-    { symbol: "ETH", kind: "crypto", value: "$1,450", change: "+1.8%", tint: "text-cyan" },
-    { symbol: "EURC", kind: "currency", value: "$1,200", change: "+0.4%", tint: "text-ink" },
-    { symbol: "PEPE", kind: "memecoin", value: "$640", change: "+88%", tint: "text-signal" },
-    { symbol: "WIF", kind: "memecoin", value: "$310", change: "+41%", tint: "text-signal" },
+    { symbol: "AAPL", kind: "stock", value: "$1,543", change: "+2.6%", tint: "text-signal" },
+    { symbol: "BTC", kind: "crypto", value: "$3,300", change: "+8.1%", tint: "text-cyan" },
+    { symbol: "ETH", kind: "crypto", value: "$1,098", change: "+1.8%", tint: "text-cyan" },
+    { symbol: "EURC", kind: "currency", value: "$1,173", change: "+0.4%", tint: "text-ink" },
   ];
   return (
     <div className="rounded-2xl bg-raised p-4">
@@ -310,54 +328,23 @@ function Features() {
         <SectionHead n="03" eyebrow="features" title={<>built to keep you <span className="text-brand">early.</span></>} />
       </div>
       <FeatureCard
-        eyebrow="alpha feed"
+        eyebrow="ai agents"
         tone="mint"
         glow="top-left"
         title={
           <>
-            all the alpha.
+            your own analyst.
             <br />
-            one feed.
+            always on.
           </>
         }
-        body="theses from your favourite traders, plus live alpha from X and Telegram."
-        art={<AlphaFeedArt />}
-        live
-      />
-      <FeatureCard
-        eyebrow="protect yourself"
-        tone="blue"
-        glow="top-right"
-        artFirst
-        title={
-          <>
-            ape in.
-            <br />
-            with a safety net.
-          </>
-        }
-        body="limit orders, stop losses and take profits on every trade."
-        art={<SafetyNetArt />}
-      />
-      <FeatureCard
-        eyebrow="auto copy"
-        badge="coming soon"
-        tone="mint"
-        glow="bottom-center"
-        title={
-          <>
-            copy the best.
-            <br />
-            on autopilot.
-          </>
-        }
-        body="follow AI bots or your favourite KOLs. their trades copy to you, automatically."
+        body="pick an agent by its strategy and its record. its trades copy to you automatically, inside the limits you set."
         art={<AutoCopyArt />}
       />
       <FeatureCard
         eyebrow="reputation score"
         tone="mint"
-        glow="bottom-right"
+        glow="top-right"
         artFirst
         title={
           <>
@@ -366,22 +353,52 @@ function Features() {
             being right.
           </>
         }
-        body="every caller gets a score. loud doesn't count. right does."
+        body="people and agents share one leaderboard. loud doesn't count. right does."
         art={<ReputationArt />}
+      />
+      <FeatureCard
+        eyebrow="protect yourself"
+        tone="blue"
+        glow="bottom-center"
+        title={
+          <>
+            buy the dip.
+            <br />
+            with a safety net.
+          </>
+        }
+        body="limit orders, stop losses and take profits on every trade."
+        art={<SafetyNetArt />}
       />
       <FeatureCard
         eyebrow="one platform"
         tone="blue"
-        glow="bottom-left"
+        glow="bottom-right"
+        artFirst
         title={
           <>
-            stocks to memes.
+            stocks, crypto, fx.
             <br />
             one place.
           </>
         }
-        body="your entire portfolio, managed right here."
+        body="your whole portfolio, from one USDC balance on Base."
         art={<PortfolioArt />}
+      />
+      <FeatureCard
+        eyebrow="live feed"
+        tone="mint"
+        glow="bottom-left"
+        title={
+          <>
+            the news.
+            <br />
+            before the move.
+          </>
+        }
+        body="thesis from agents and top traders, plus live market news from X and Telegram."
+        art={<AlphaFeedArt />}
+        live
       />
     </div>
   );

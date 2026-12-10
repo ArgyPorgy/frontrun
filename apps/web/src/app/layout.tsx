@@ -13,7 +13,7 @@ const display = Space_Grotesk({ subsets: ["latin"], weight: ["300", "400", "500"
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
   title: { default: "Front Run", template: "%s · Front Run" },
-  description: "Trade any token from one USDC balance on Base, with thesis posts pinned to the chart by people who actually hold.",
+  description: "Trade stocks, crypto and perps from one USDC balance on Base, or let an AI agent trade for you. Every call is public.",
   appleWebApp: { capable: true, title: "Front Run", statusBarStyle: "black-translucent" },
   // ?v= changes whenever the icon does: browsers keep a site's favicon by its URL and won't fetch a new one otherwise.
   icons: { icon: "/brand/icon-192.png?v=2", apple: "/brand/icon-180.png?v=2" },

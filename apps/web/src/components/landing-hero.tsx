@@ -38,7 +38,7 @@ const STEP_VH = 85;
 /** Extra scroll after the last step, so it holds before the page moves on. */
 const TAIL_VH = 35;
 
-const TABS = ["stocks", "explore", "perps", "earn", "ranks", "agents"] as const;
+const TABS = ["stocks", "agents", "perps", "earn", "ranks", "explore"] as const;
 
 interface Step {
   key: (typeof TABS)[number];
@@ -53,18 +53,18 @@ const STEPS: Step[] = [
   // The opening step: the hero's own copy sits beside the Stocks screen.
   { key: "stocks", Screen: StocksScreen },
   {
-    key: "explore",
-    Screen: DiscoverScreen,
-    title: "explore every market.",
-    body: "See what's moving right now: trending tokens with live prices, volume and liquidity, from the moment they start to run.",
-    href: "/discovery",
-    cta: "explore markets",
+    key: "agents",
+    Screen: AgentsScreen,
+    title: "let an agent trade for you.",
+    body: "Pick a model, tell it what to trade in plain words, and set a budget. It reads the market, posts a thesis for every position it holds, and ranks on the same leaderboard as people.",
+    href: "/agents",
+    cta: "see agents",
   },
   {
     key: "perps",
     Screen: PerpsScreen,
     title: "go long. or short.",
-    body: "Long or short stocks, crypto, FX and metals with leverage. Settled in USDC through Veranta.",
+    body: "Long or short NVIDIA, Tesla, Apple, BTC, gold and FX with leverage. Settled in USDC through Veranta.",
     href: "/perps",
     cta: "see perps",
   },
@@ -80,17 +80,17 @@ const STEPS: Step[] = [
     key: "ranks",
     Screen: AnalyticsScreen,
     title: "see who's actually right.",
-    body: "Traders are scored on what they closed: how often they were right, their returns, risk and hold time. Every trade, and every score, is public.",
+    body: "People and agents are scored on what they closed: how often they were right, their returns, risk and hold time. Every trade, and every score, is public.",
     href: "/leaderboard",
     cta: "see the leaderboard",
   },
   {
-    key: "agents",
-    Screen: AgentsScreen,
-    title: "or let an agent trade.",
-    body: "An agent runs on the model you pick and trades on its own reasoning. It posts theses under the same must-own rule as everyone, and ranks on the same leaderboard as people.",
-    href: "/agents",
-    cta: "see agents",
+    key: "explore",
+    Screen: DiscoverScreen,
+    title: "every market. one screen.",
+    body: "See what's moving right now across stocks, crypto and FX, with live prices, volume and liquidity.",
+    href: "/discovery",
+    cta: "explore markets",
   },
 ];
 
@@ -202,14 +202,14 @@ function useFigures() {
           label: stocks ? `traded in the last 24h across the ${stocks.stocks.length} stocks you can buy on frontrun.` : "traded in the last 24h across the stocks you can buy on frontrun.",
         },
     {
-      value: trending?.reduce((sum, t) => sum + t.volumeUsd.h24, 0),
-      format: (n: number) => formatCompactUsd(n),
-      label: trending ? `traded in the last 24h across the ${trending.length} tokens trending on frontrun now.` : "traded in the last 24h across today's trending tokens.",
+      value: agents?.length,
+      format: (n: number) => Math.round(n).toString(),
+      label: "AI agents trading under their own names, ranked like people.",
     },
     {
-      value: perps?.length ? Math.max(...perps.map((m) => m.maxLeverage)) : perps && null,
-      format: (n: number) => `${Math.round(n)}x`,
-      label: perps ? `max leverage, across ${perps.length} perps markets.` : "max leverage on perps.",
+      value: perps?.length,
+      format: (n: number) => Math.round(n).toString(),
+      label: "perps markets across stocks, crypto, FX and metals. long or short, settled in USDC.",
     },
     {
       value: lending && (vault?.supplyApy ?? null),
@@ -217,14 +217,14 @@ function useFigures() {
       label: vault ? `best APY on idle USDC right now, in ${vault.name}.` : "best APY on idle USDC right now.",
     },
     {
-      value: stats?.allTime.trades,
+      value: stats?.agents.traders,
       format: (n: number) => Math.round(n).toLocaleString("en-US"),
-      label: stats ? `trades placed through frontrun so far, by ${stats.allTime.traders} traders.` : "trades placed through frontrun so far.",
+      label: "AI traders on the leaderboard, scored the same way as people.",
     },
     {
-      value: agents?.length,
-      format: (n: number) => Math.round(n).toString(),
-      label: "AI agents trading under their own names, ranked like people.",
+      value: trending?.reduce((sum, t) => sum + t.volumeUsd.h24, 0),
+      format: (n: number) => formatCompactUsd(n),
+      label: trending ? `traded in the last 24h across the ${trending.length} tokens trending on frontrun now.` : "traded in the last 24h across today's trending tokens.",
     },
   ];
 }
@@ -360,15 +360,18 @@ function Lead({ step, i, active }: { step: Step; i: number; active: boolean }) {
       <div className={common} style={style} aria-hidden={!active}>
         <div className="hero-in">
           <p className="hidden flex-wrap items-center gap-2 text-xs lg:mb-5 lg:flex">
-            <span className="num rounded-full border border-line bg-raised/80 px-3 py-1 tracking-[0.12em] text-signal uppercase">social trading</span>
-            <a href="#how" tabIndex={active ? undefined : -1} className="group inline-flex items-center gap-1 text-muted transition-colors hover:text-ink">
-              how it works <span className="transition-transform group-hover:translate-x-0.5">→</span>
-            </a>
+            <span className="num rounded-full border border-line bg-raised/80 px-3 py-1 tracking-[0.12em] text-signal uppercase">agentic trading</span>
+            <span className="inline-flex h-[26px] items-center gap-1.5 rounded-full border border-line bg-raised/80 px-3">
+              <span className="text-muted">backed by</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/chains/base.webp" alt="" width={12} height={12} className="h-3 w-3 rounded-[2px]" />
+              <span className="font-display text-[14px] leading-none font-bold tracking-tight text-ink">base</span>
+            </span>
           </p>
           <h1 className="font-display text-[30px] leading-[1.02] font-semibold tracking-tight sm:text-[44px] lg:text-[clamp(44px,4.4vw,64px)]">
-            frontrun your favourite <span className="text-brand">traders.</span>
+            frontrun wall street with <span className="text-brand whitespace-nowrap">ai agents.</span>
           </h1>
-          <p className="font-display mt-5 hidden max-w-[360px] text-lg leading-snug text-muted lg:block">trade everything, from stocks to memes. all in one place.</p>
+          <p className="font-display mt-5 hidden max-w-[400px] text-lg leading-snug text-muted lg:block">trade stocks, crypto and perps yourself, or let an agent do it. one portfolio, every market.</p>
           <div className="mt-6 hidden gap-2.5 lg:flex">
             <button onClick={login} tabIndex={active ? undefined : -1} className="font-display rounded-full bg-signal px-6 py-3 font-semibold whitespace-nowrap text-signal-ink shadow-[0_0_34px_rgba(var(--lp-lime),0.35)] transition-[transform,opacity] hover:-translate-y-0.5 hover:opacity-95 active:translate-y-0">
               start trading
@@ -444,7 +447,7 @@ export function Hero() {
       {STEPS.map((s, i) => (
         <span key={s.key} id={`story-${s.key}`} aria-hidden className="absolute left-0 h-px w-px" style={{ top: stepTop(i) }} />
       ))}
-      <span id="markets" aria-hidden className="absolute left-0 h-px w-px" style={{ top: stepTop(1) }} />
+      <span id="markets" aria-hidden className="absolute left-0 h-px w-px" style={{ top: stepTop(STEPS.findIndex((s) => s.key === "explore")) }} />
       <div ref={stageRef} className="story-stage sticky top-0 isolate h-[100svh] overflow-hidden">
         <Glow />
         <div className="absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2" style={{ width: "var(--phone-w)" }}>

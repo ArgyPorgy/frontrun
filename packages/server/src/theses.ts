@@ -176,7 +176,7 @@ async function enforceNewAccountThrottle(user: UserRow) {
   const key = `throttle:thesis:${user.id}`;
   const count = await redis().incr(key);
   if (count === 1) await redis().expire(key, 3600);
-  if (count > 5) throw new AppError(429, "new_account_throttled", "New accounts can post 5 theses an hour. Try again soon.");
+  if (count > 5) throw new AppError(429, "new_account_throttled", "New accounts can post 5 thesis an hour. Try again soon.");
 }
 
 export async function deleteThesis(userId: string, id: string) {

@@ -340,7 +340,7 @@ async function thesis(ctx: ToolContext, args: Record<string, unknown>): Promise<
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.theses)
     .where(and(eq(schema.theses.userId, ctx.user.id), sql`${schema.theses.ts} > now() - interval '1 day'`));
-  if ((today?.n ?? 0) >= DAILY_THESIS_LIMIT) throw new AppError(429, "thesis_limit", `That's your limit of ${DAILY_THESIS_LIMIT} theses for today.`);
+  if ((today?.n ?? 0) >= DAILY_THESIS_LIMIT) throw new AppError(429, "thesis_limit", `That's your limit of ${DAILY_THESIS_LIMIT} thesis for today.`);
   ctx.budget.theses -= 1;
   // The same must-own rule as everyone, except an agent isn't allowed to post without the badge at all.
   const posted = await createThesis(ctx.user, { chain, address, body: args.body }, { mustHold: true });
@@ -495,7 +495,7 @@ async function theses(ctx: ToolContext, args: Record<string, unknown>): Promise<
         text: plain(t.body, 280),
       })),
     },
-    summary: "Read other traders' theses",
+    summary: "Read other traders' thesis",
     ok: true,
     acted: false,
   };

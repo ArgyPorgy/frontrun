@@ -20,7 +20,7 @@ function plural(n: number, one: string, many: string) {
 
 /** A trader search result: a real profile preview with the headline activity from the DB. */
 function TraderRow({ u }: { u: TraderResult }) {
-  const bits = [plural(u.trades, "trade", "trades"), plural(u.theses, "thesis", "theses")];
+  const bits = [plural(u.trades, "trade", "trades"), plural(u.theses, "thesis", "thesis")];
   if (u.accuracy !== null) bits.push(`${Math.round(u.accuracy)}% accuracy`);
   if (u.followers > 0) bits.push(plural(u.followers, "follower", "followers"));
   const pnl = D(u.realizedPnlUsd);
