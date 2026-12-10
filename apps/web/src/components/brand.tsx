@@ -1,17 +1,24 @@
 import { useId } from "react";
 
-/** The logo: a white play arrow, then the gradient arrow and bar it's running ahead to. */
+/**
+ * The logo: a white play arrow, then the arrow and bar it's running ahead to, in the brand gradient (lime
+ * into emerald, the landing's colors). One gradient runs across both, so the mark reads as a single sweep.
+ * The same colors are in the app icons (public/brand/icon-*.png) and the share images (app/api/og).
+ */
+export const LOGO_GRADIENT = ["#d4f9bd", "#a6f08c", "#3fcf8e"] as const;
+
 export function LogoMark({ width = 24, className = "" }: { width?: number; className?: string }) {
   const id = useId();
   return (
     <svg width={width} height={width * (416 / 580)} viewBox="0 0 580 416" aria-hidden className={className}>
       <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#00f5a0" />
-          <stop offset="1" stopColor="#00d0ea" />
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="234" y1="0" x2="580" y2="416">
+          <stop offset="0" stopColor={LOGO_GRADIENT[0]} />
+          <stop offset="0.45" stopColor={LOGO_GRADIENT[1]} />
+          <stop offset="1" stopColor={LOGO_GRADIENT[2]} />
         </linearGradient>
       </defs>
-      <path fill="#f5f4f7" d="M0 0 237 208 0 416Z" />
+      <path fill="#edf2ec" d="M0 0 237 208 0 416Z" />
       <path fill={`url(#${id})`} d="M234 0 495 208 234 416Z" />
       <rect fill={`url(#${id})`} x="522" width="58" height="416" rx="10" />
     </svg>

@@ -20,6 +20,7 @@ import { useAuth } from "@/lib/auth";
 import { compactUsd } from "./perps";
 import { AssetIcon, PairIcon } from "./asset-icon";
 import { Button, Segmented, Sheet } from "./ui";
+import { Markdown } from "./markdown";
 
 export function apy(v: number | null): string {
   return v === null ? "-" : `${v.toFixed(2)}%`;
@@ -294,7 +295,7 @@ export function LendingActionRow({ a }: { a: LendingActionView }) {
         <p className={`text-sm ${a.status === "failed" ? "text-muted line-through" : ""}`}>{actionSentence(a)}</p>
         <span className="shrink-0 text-xs text-faint">{timeAgo(a.createdAt)}</span>
       </div>
-      {a.reason && <p className="mt-1.5 rounded-lg bg-surface px-2.5 py-1.5 text-xs break-words whitespace-pre-wrap text-muted">{a.reason}</p>}
+      {a.reason && <Markdown text={a.reason} className="mt-1.5 rounded-lg bg-surface px-2.5 py-1.5 text-xs text-muted" />}
       {a.error && <p className="mt-1 text-xs text-down">{a.error}</p>}
       {a.txHash && (
         <a href={`https://basescan.org/tx/${a.txHash}`} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs text-faint underline">

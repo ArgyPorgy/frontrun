@@ -201,7 +201,7 @@ export function PrivyAuth({
       appId={appId}
       config={{
         loginMethods: ["google", "email", "wallet"],
-        appearance: { theme: "dark", accentColor: "#6deab2", walletChainType: "ethereum-and-solana" },
+        appearance: { theme: "dark", accentColor: "#a6f08c", walletChainType: "ethereum-and-solana" },
         defaultChain: base,
         supportedChains: [base, arc, robinhood, arbitrum, mainnet, bsc, hyperEvm],
         solana: { rpcs: solanaRpcs },

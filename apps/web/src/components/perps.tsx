@@ -25,6 +25,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useBalance, useConfig } from "@/lib/hooks";
 import { Button, Segmented, Sheet } from "./ui";
+import { Markdown } from "./markdown";
 
 export const ASSET_LABELS: Record<string, string> = {
   equity: "Stocks",
@@ -77,14 +78,14 @@ export function PerpChart({
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
-        textColor: "#8d9299",
+        textColor: "#9ca59e",
         fontFamily: "var(--font-geist-mono), monospace",
         fontSize: 10,
         attributionLogo: true,
       },
       grid: {
-        vertLines: { color: "#14151a" },
-        horzLines: { color: "#14151a" },
+        vertLines: { color: "#141815" },
+        horzLines: { color: "#141815" },
       },
       rightPriceScale: {
         borderVisible: false,
@@ -98,11 +99,11 @@ export function PerpChart({
       crosshair: { mode: CrosshairMode.Normal },
     });
     const series = chart.addSeries(CandlestickSeries, {
-      upColor: "#35db98",
-      downColor: "#eb5271",
+      upColor: "#63e294",
+      downColor: "#f2657c",
       borderVisible: false,
-      wickUpColor: "#35db98",
-      wickDownColor: "#eb5271",
+      wickUpColor: "#63e294",
+      wickDownColor: "#f2657c",
       priceFormat: {
         type: "custom",
         minMove: 1e-8,
@@ -517,9 +518,7 @@ export function PerpPositionRow({
         {p.stopLoss && live && <> · SL {formatPrice(p.stopLoss)}</>}
       </p>
       {p.reason && (
-        <p className="mt-1.5 rounded-lg bg-surface px-2.5 py-1.5 text-xs text-muted break-words whitespace-pre-wrap">
-          {p.reason}
-        </p>
+        <Markdown text={p.reason} className="mt-1.5 rounded-lg bg-surface px-2.5 py-1.5 text-xs text-muted" />
       )}
       {p.error && <p className="mt-1 text-xs text-down">{p.error}</p>}
       {p.openTx && (

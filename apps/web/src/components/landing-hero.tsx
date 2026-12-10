@@ -14,11 +14,11 @@ import {
   SCREEN_W,
   StocksScreen,
   TabBar,
-  topMover,
   useAgents,
   useLendingMarkets,
   usePerpMarkets,
   useStats,
+  useStocks,
   useTrending,
 } from "@/components/landing-screens";
 import { useAuth } from "@/lib/auth";
@@ -182,20 +182,24 @@ function useFigures() {
   const lending = useLendingMarkets();
   const stats = useStats();
   const agents = useAgents();
-  const mover = topMover(trending);
-  const busiest = trending && [...trending].sort((a, b) => b.volumeUsd.h24 - a.volumeUsd.h24)[0];
+  const stocks = useStocks();
+  // The opening figure is always about stocks: today's top gainer among the ones you can buy here, or the
+  // biggest move either way when none is up, or the day's stock volume when there are no 24h changes.
+  const moved = stocks?.stocks.filter((s) => s.priceChange24hPct != null);
+  const gainer = moved?.filter((s) => s.priceChange24hPct! > 0).sort((a, b) => b.priceChange24hPct! - a.priceChange24hPct!)[0];
+  const stockMove = gainer ?? moved?.sort((a, b) => Math.abs(b.priceChange24hPct!) - Math.abs(a.priceChange24hPct!))[0];
   const vault = bestVault(lending);
   return [
-    mover === null
+    stockMove
       ? {
-          value: busiest?.volumeUsd.h24,
-          format: (n: number) => formatCompactUsd(n),
-          label: busiest ? `of ${busiest.symbol} traded in 24h, the most of any trending token on frontrun. live.` : "traded in 24h on today's trending tokens.",
+          value: stockMove.priceChange24hPct,
+          format: (n: number) => formatPct(n),
+          label: `${stockMove.name} (${stockMove.ticker}), today's ${gainer ? "top gainer" : "biggest move"} among the stocks you can buy on frontrun. 24h, live.`,
         }
       : {
-          value: mover?.priceChangePct.h24,
-          format: (n: number) => formatPct(n),
-          label: mover ? `${mover.symbol}, today's top mover on frontrun. 24h, live.` : "today's top mover on frontrun. 24h, live.",
+          value: stocks?.stocks.reduce((sum, x) => sum + (x.volume24hUsd ?? 0), 0),
+          format: (n: number) => formatCompactUsd(n),
+          label: stocks ? `traded in the last 24h across the ${stocks.stocks.length} stocks you can buy on frontrun.` : "traded in the last 24h across the stocks you can buy on frontrun.",
         },
     {
       value: trending?.reduce((sum, t) => sum + t.volumeUsd.h24, 0),

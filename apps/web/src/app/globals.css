@@ -1,18 +1,25 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #050507;
-  --color-surface: #0c0d10;
-  --color-raised: #15161a;
-  --color-line: #24262c;
-  --color-ink: #f5f4f7;
-  --color-muted: #8d9299;
-  --color-faint: #5c6168;
-  --color-signal: #6deab2;
-  --color-signal-ink: #04130e;
-  --color-cyan: #5ac4f1;
-  --color-up: #35db98;
-  --color-down: #eb5271;
+  /*
+   * One palette for the whole app, the landing's: lime and emerald on near-black, with deep forest glows.
+   *   text: ink (primary), muted (secondary), faint (labels and fine print)
+   *   surfaces: bg, surface (cards), raised (rows, inputs), line (borders)
+   *   accents: signal (lime, primary), cyan (emerald, secondary), glow (deep forest, glows only)
+   *   up / down are the market colors, tuned to sit in the palette.
+   */
+  --color-bg: #070908;
+  --color-surface: #0c0f0d;
+  --color-raised: #141815;
+  --color-line: #222924;
+  --color-ink: #edf2ec;
+  --color-muted: #9ca59e;
+  --color-faint: #737c75;
+  --color-signal: #a6f08c;
+  --color-signal-ink: #08130a;
+  --color-cyan: #3fcf8e;
+  --color-up: #63e294;
+  --color-down: #f2657c;
   --color-warn: #f5b945;
   --color-glow: #1c7a47;
 
@@ -70,12 +77,19 @@
   }
 }
 
+/* The same accents as r, g, b, for rgba() in shadows and gradients. */
+:root {
+  --lp-lime: 166, 240, 140;
+  --lp-emerald: 63, 207, 142;
+  --lp-forest: 28, 122, 71;
+}
+
 /* The brand gradient, from the logo. Every solid accent button picks it up from here. */
 .bg-signal {
-  background-image: linear-gradient(95deg, #6eedaf, #5ac4f1);
+  background-image: linear-gradient(95deg, #c9f7ad, #a6f08c 45%, #63e294);
 }
 .text-brand {
-  background-image: linear-gradient(95deg, #6eedaf, #5ac4f1);
+  background-image: linear-gradient(95deg, #d4f9bd, #a6f08c 40%, #3fcf8e);
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
@@ -169,42 +183,7 @@ button:disabled,
   }
 }
 
-/*
- * The landing's palette: lime and emerald on near-black, with deep forest glows. It overrides the
- * app's tokens inside .landing-root only, so every utility on the landing (bg-bg, text-muted,
- * text-signal, bg-cyan/20…) and every shared component inside it picks it up, and the app keeps
- * its own colors. On the landing:
- *   text: ink (primary), muted (secondary), faint (labels and fine print)
- *   surfaces: bg, surface (cards), raised (rows, inputs), line (borders)
- *   accents: signal (lime, primary), cyan (emerald, secondary), glow (deep forest, glows only)
- *   up / down stay the market colors, tuned to sit in the palette.
- * The --lp-* triplets are the same accents for rgba() in shadows and gradients.
- */
-.landing-root {
-  --color-bg: #070908;
-  --color-surface: #0c0f0d;
-  --color-raised: #141815;
-  --color-line: #222924;
-  --color-ink: #edf2ec;
-  --color-muted: #9ca59e;
-  --color-faint: #737c75;
-  --color-signal: #a6f08c;
-  --color-signal-ink: #08130a;
-  --color-cyan: #3fcf8e;
-  --color-glow: #1c7a47;
-  --color-up: #63e294;
-  --color-down: #f2657c;
-  --lp-lime: 166, 240, 140;
-  --lp-emerald: 63, 207, 142;
-  --lp-forest: 28, 122, 71;
-}
-.landing-root .bg-signal {
-  background-image: linear-gradient(95deg, #c9f7ad, #a6f08c 45%, #63e294);
-}
-.landing-root .text-brand {
-  background-image: linear-gradient(95deg, #d4f9bd, #a6f08c 40%, #3fcf8e);
-}
-.landing-root ::selection {
+::selection {
   background: rgba(var(--lp-lime), 0.3);
 }
 
@@ -212,7 +191,6 @@ button:disabled,
    page animates in both directions. */
 html:has(.landing-root) {
   scroll-behavior: smooth;
-  background: #070908;
 }
 .reveal {
   opacity: 0;

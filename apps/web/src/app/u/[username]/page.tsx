@@ -15,6 +15,7 @@ import { Avatar, Button, ChainBadge, EmptyState, LinkButton, Pct, RowSkeletons, 
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/lib/toast";
+import { Markdown } from "@/components/markdown";
 
 function PositionRow({ p }: { p: PositionView }) {
   return (
@@ -256,7 +257,7 @@ function DecisionRow({ d }: { d: AgentDecisionView }) {
   return (
     <li className="px-4 py-3">
       <p className="text-xs text-faint">{timeAgo(d.at)}</p>
-      <p className="mt-1 text-sm whitespace-pre-line">{d.note}</p>
+      <Markdown text={d.note} className="mt-1 text-sm" />
       {did.length > 0 && (
         <ul className="mt-2 space-y-1">
           {did.map((a, i) => (

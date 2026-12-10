@@ -13,6 +13,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useBalance, useConfig } from "@/lib/hooks";
 import { useToast } from "@/lib/toast";
+import { Markdown } from "@/components/markdown";
 
 function MoneySheet({ agent, kind, onClose }: { agent: AgentDetailView; kind: "fund" | "withdraw" | null; onClose(): void }) {
   const { wallet } = useAuth();
@@ -103,7 +104,7 @@ function Chat({ agent }: { agent: AgentDetailView }) {
           {items.map((m) => (
             <li key={m.id} className={`flex ${m.role === "owner" ? "justify-end" : ""}`}>
               <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${m.role === "owner" ? "bg-signal/15" : "bg-surface"}`}>
-                <p className="break-words whitespace-pre-wrap">{m.body}</p>
+                {m.role === "owner" ? <p className="break-words whitespace-pre-wrap">{m.body}</p> : <Markdown text={m.body} />}
                 <ActionRecord actions={m.actions} />
               </div>
             </li>
@@ -144,7 +145,7 @@ function RunRow({ run }: { run: AgentRunView }) {
           {a.summary}
         </p>
       ))}
-      {run.summary && <p className="mt-1 text-sm break-words whitespace-pre-wrap">{run.summary}</p>}
+      {run.summary && <Markdown text={run.summary} className="mt-1 text-sm" />}
       {claim.map((a, i) => (
         <p key={i} className="mt-1 text-xs font-semibold text-down">
           {a.summary}

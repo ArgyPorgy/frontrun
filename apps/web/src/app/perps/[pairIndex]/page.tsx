@@ -53,16 +53,16 @@ export default function PerpMarketPage() {
   );
   const levels = mine.flatMap((p) => [
     ...(p.entryPrice
-      ? [{ price: Number(p.entryPrice), label: "Entry", color: "#8d9299" }]
+      ? [{ price: Number(p.entryPrice), label: "Entry", color: "#9ca59e" }]
       : []),
     ...(p.liquidationPrice
-      ? [{ price: Number(p.liquidationPrice), label: "Liq", color: "#eb5271" }]
+      ? [{ price: Number(p.liquidationPrice), label: "Liq", color: "#f2657c" }]
       : []),
     ...(p.takeProfit
-      ? [{ price: Number(p.takeProfit), label: "TP", color: "#35db98" }]
+      ? [{ price: Number(p.takeProfit), label: "TP", color: "#63e294" }]
       : []),
     ...(p.stopLoss
-      ? [{ price: Number(p.stopLoss), label: "SL", color: "#f0b44c" }]
+      ? [{ price: Number(p.stopLoss), label: "SL", color: "#f5b945" }]
       : []),
   ]);
   const oi = m.openInterest;

@@ -22,7 +22,7 @@ const SUBSCRIPT = "₀₁₂₃₄₅₆₇₈₉";
 function PriceText({ value }: { value: string }) {
   const parts = value.split(/([₀-₉]+)/).filter(Boolean);
   return (
-    <div style={{ display: "flex", alignItems: "baseline", fontSize: 44, color: "#f5f4f7" }}>
+    <div style={{ display: "flex", alignItems: "baseline", fontSize: 44, color: "#edf2ec" }}>
       {parts.map((part, i) =>
         SUBSCRIPT.includes(part[0]!) ? (
           <span key={i} style={{ fontSize: 26, marginBottom: -10 }}>
@@ -39,7 +39,7 @@ function PriceText({ value }: { value: string }) {
 function Price({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ fontSize: 22, color: "#8d9299" }}>{label}</div>
+      <div style={{ fontSize: 22, color: "#9ca59e" }}>{label}</div>
       <PriceText value={value} />
     </div>
   );
@@ -52,7 +52,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!res.ok) return new Response("Not found", { status: 404 });
   const card = (await res.json()) as TradeCardView;
   const up = card.returnPct >= 0;
-  const accent = up ? "#35db98" : "#eb5271";
+  const accent = up ? "#63e294" : "#f2657c";
   const [photo, light, regular, medium] = await Promise.all([
     brandFile(`pnl/${pnlCardTier(card.returnPct)}.jpg`),
     brandFile("fonts/SpaceGrotesk-300.woff"),
@@ -62,7 +62,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const symbol = card.symbol.length > 12 ? `${card.symbol.slice(0, 12)}…` : card.symbol;
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: "#050407", color: "#f5f4f7", fontFamily: "Space Grotesk" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: "#070908", color: "#edf2ec", fontFamily: "Space Grotesk" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`data:image/jpeg;base64,${photo.toString("base64")}`} alt="" width={614} height={675} style={{ position: "absolute", top: 0, right: 0, width: 614, height: 675, objectFit: "cover" }} />
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "52px 56px", width: "100%", height: "100%" }}>
@@ -70,11 +70,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
             <svg width={32} height={23} viewBox="0 0 580 416">
               <defs>
                 <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#00f5a0" />
-                  <stop offset="1" stopColor="#00d0ea" />
+                  <stop offset="0" stopColor="#d4f9bd" />
+                  <stop offset="0.45" stopColor="#a6f08c" />
+                  <stop offset="1" stopColor="#3fcf8e" />
                 </linearGradient>
               </defs>
-              <path fill="#f5f4f7" d="M0 0 237 208 0 416Z" />
+              <path fill="#edf2ec" d="M0 0 237 208 0 416Z" />
               <path fill="url(#mark)" d="M234 0 495 208 234 416Z" />
               <rect fill="url(#mark)" x="522" width="58" height="416" rx="10" />
             </svg>
@@ -82,7 +83,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 48, height: 48, borderRadius: 24, background: accent, color: "#050407", fontSize: 24, fontWeight: 500 }}>{card.symbol.slice(0, 1).toUpperCase()}</div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 48, height: 48, borderRadius: 24, background: accent, color: "#070908", fontSize: 24, fontWeight: 500 }}>{card.symbol.slice(0, 1).toUpperCase()}</div>
               <div style={{ fontSize: 40, fontWeight: 500 }}>{symbol}</div>
             </div>
             <div style={{ fontSize: 140, fontWeight: 300, letterSpacing: -6, color: accent, lineHeight: 1.15, marginTop: 4 }}>{formatCardPct(card.returnPct)}</div>
@@ -92,8 +93,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
             </div>
           </div>
           <div style={{ display: "flex" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, height: 56, padding: "0 26px", borderRadius: 28, border: "1px solid #3a3d44", background: "#15161acc", fontSize: 23 }}>
-              <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#c3c6cc" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+            <div style={{ display: "flex", alignItems: "center", gap: 12, height: 56, padding: "0 26px", borderRadius: 28, border: "1px solid #2c342e", background: "#141815cc", fontSize: 23 }}>
+              <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#c4cbc5" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
                 <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
                 <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
               </svg>

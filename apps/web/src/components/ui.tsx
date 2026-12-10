@@ -6,13 +6,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 const AVATAR_PALETTE: Array<[string, string]> = [
-  ["#6deab2", "#0f5a4a"],
-  ["#5ac4f1", "#123f66"],
+  ["#a6f08c", "#1e4a1c"],
+  ["#3fcf8e", "#0f4a32"],
   ["#00e6ba", "#0b4a52"],
   ["#7c9bff", "#1d2c6b"],
-  ["#35db98", "#124a3a"],
+  ["#63e294", "#124a2c"],
   ["#b79bff", "#34206b"],
-  ["#eb5271", "#5c1730"],
+  ["#f2657c", "#5c1a28"],
   ["#50e3c2", "#17415c"],
   ["#f5b945", "#5c3a17"],
   ["#9bb0ff", "#2b2f66"],

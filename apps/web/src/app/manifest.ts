@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/discovery",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#050507",
-    theme_color: "#050507",
+    background_color: "#070908",
+    theme_color: "#070908",
     categories: ["finance"],
     icons: [
       { src: "/brand/icon-192.png", sizes: "192x192", type: "image/png" },

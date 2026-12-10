@@ -123,24 +123,24 @@ export function PriceChart({
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
-        textColor: "#8d9299",
+        textColor: "#9ca59e",
         fontFamily: "var(--font-geist-mono), monospace",
         fontSize: 10,
         // Lightweight Charts' license requires attribution, and this logo satisfies it.
         attributionLogo: true,
       },
-      grid: { vertLines: { color: "#14151a" }, horzLines: { color: "#14151a" } },
+      grid: { vertLines: { color: "#141815" }, horzLines: { color: "#141815" } },
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.12, bottom: 0.08 } },
       timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
       crosshair: { mode: CrosshairMode.Normal },
       localization: { priceFormatter: (price: number) => formatPrice(price).replace("$", "") },
     });
     const series = chart.addSeries(CandlestickSeries, {
-      upColor: "#35db98",
-      downColor: "#eb5271",
+      upColor: "#63e294",
+      downColor: "#f2657c",
       borderVisible: false,
-      wickUpColor: "#35db98",
-      wickDownColor: "#eb5271",
+      wickUpColor: "#63e294",
+      wickDownColor: "#f2657c",
       priceFormat: { type: "custom", minMove: 1e-12, formatter: (price: number) => formatPrice(price).replace("$", "") },
     });
     chartRef.current = chart;
