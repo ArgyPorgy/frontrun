@@ -7,6 +7,7 @@ import {
   AgentsScreen,
   AnalyticsScreen,
   bestVault,
+  topMover,
   DiscoverScreen,
   LendScreen,
   PerpsScreen,
@@ -188,6 +189,7 @@ function useFigures() {
   const stockVolume = stocks?.stocks.reduce((sum, x) => sum + (x.volume24hUsd ?? 0), 0);
   const leader = stocks?.stocks.filter((x) => (x.volume24hUsd ?? 0) > 0).sort((a, b) => b.volume24hUsd! - a.volume24hUsd!)[0];
   const vault = bestVault(lending);
+  const mover = topMover(trending);
   return [
     {
       value: stocks && (stockVolume || null),
@@ -216,11 +218,18 @@ function useFigures() {
       format: (n: number) => Math.round(n).toLocaleString("en-US"),
       label: "AI traders on the leaderboard, scored the same way as people.",
     },
-    {
-      value: trending?.reduce((sum, t) => sum + t.volumeUsd.h24, 0),
-      format: (n: number) => formatCompactUsd(n),
-      label: trending ? `traded in the last 24h across the ${trending.length} tokens trending on frontrun now.` : "traded in the last 24h across today's trending tokens.",
-    },
+    // Explore leads with the day's biggest pump among trending tokens; with none up, the trending volume.
+    mover
+      ? {
+          value: mover.priceChangePct.h24,
+          format: (n: number) => formatPct(n),
+          label: `${mover.name} (${mover.symbol}), today's top gainer among the tokens trending on frontrun. 24h, live.`,
+        }
+      : {
+          value: trending?.reduce((sum, t) => sum + t.volumeUsd.h24, 0),
+          format: (n: number) => formatCompactUsd(n),
+          label: trending ? `traded in the last 24h across the ${trending.length} tokens trending on frontrun now.` : "traded in the last 24h across today's trending tokens.",
+        },
   ];
 }
 

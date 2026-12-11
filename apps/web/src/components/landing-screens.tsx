@@ -261,9 +261,6 @@ export function StocksScreen() {
               </div>
             </div>
             <p className="font-display num mt-3 text-[28px] leading-none font-semibold tracking-tight">{formatUsd(lead.priceUsd)}</p>
-            <p className="mt-1.5 text-[11px]">
-              <Change value={lead.priceChange24hPct} /> <span className="text-muted">today</span>
-            </p>
             <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-2.5">
               <Stat label="1 share" value={formatUsd(lead.sharePriceUsd)} />
               <Stat label="vol 24h" value={formatCompactUsd(lead.volume24hUsd)} />
@@ -287,7 +284,7 @@ export function StocksScreen() {
                   <span className="text-[11px] font-semibold">{s.ticker}</span>
                 </div>
                 <p className="num mt-2 text-[12px] font-medium">{formatUsd(s.priceUsd)}</p>
-                <Change value={s.priceChange24hPct} className="text-[10px]" />
+                <p className="num mt-0.5 text-[10px] text-muted">vol {formatCompactUsd(s.volume24hUsd)}</p>
               </Card>
             ))
           : Array.from({ length: 6 }, (_, i) => <Bone key={i} className="h-[66px] w-full rounded-[14px]" />)}
