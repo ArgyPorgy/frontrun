@@ -183,24 +183,19 @@ function useFigures() {
   const stats = useStats();
   const agents = useAgents();
   const stocks = useStocks();
-  // The opening figure is always about stocks: today's top gainer among the ones you can buy here, or the
-  // biggest move either way when none is up, or the day's stock volume when there are no 24h changes.
-  const moved = stocks?.stocks.filter((s) => s.priceChange24hPct != null);
-  const gainer = moved?.filter((s) => s.priceChange24hPct! > 0).sort((a, b) => b.priceChange24hPct! - a.priceChange24hPct!)[0];
-  const stockMove = gainer ?? moved?.sort((a, b) => Math.abs(b.priceChange24hPct!) - Math.abs(a.priceChange24hPct!))[0];
+  // The opening figure is always about stocks, and never a percentage: the day's trading volume across the
+  // stocks you can buy here, and which one led it.
+  const stockVolume = stocks?.stocks.reduce((sum, x) => sum + (x.volume24hUsd ?? 0), 0);
+  const leader = stocks?.stocks.filter((x) => (x.volume24hUsd ?? 0) > 0).sort((a, b) => b.volume24hUsd! - a.volume24hUsd!)[0];
   const vault = bestVault(lending);
   return [
-    stockMove
-      ? {
-          value: stockMove.priceChange24hPct,
-          format: (n: number) => formatPct(n),
-          label: `${stockMove.name} (${stockMove.ticker}), today's ${gainer ? "top gainer" : "biggest move"} among the stocks you can buy on frontrun. 24h, live.`,
-        }
-      : {
-          value: stocks?.stocks.reduce((sum, x) => sum + (x.volume24hUsd ?? 0), 0),
-          format: (n: number) => formatCompactUsd(n),
-          label: stocks ? `traded in the last 24h across the ${stocks.stocks.length} stocks you can buy on frontrun.` : "traded in the last 24h across the stocks you can buy on frontrun.",
-        },
+    {
+      value: stocks && (stockVolume || null),
+      format: (n: number) => formatCompactUsd(n),
+      label: stocks
+        ? `traded in the last 24h across the ${stocks.stocks.length} tokenized stocks you can buy on frontrun.${leader ? ` ${leader.name} leads with ${formatCompactUsd(leader.volume24hUsd!)}.` : ""} live.`
+        : "traded in the last 24h across the tokenized stocks you can buy on frontrun.",
+    },
     {
       value: agents?.length,
       format: (n: number) => Math.round(n).toString(),
@@ -362,7 +357,7 @@ function Lead({ step, i, active }: { step: Step; i: number; active: boolean }) {
           <p className="hidden flex-wrap items-center gap-2 text-xs lg:mb-5 lg:flex">
             <span className="num rounded-full border border-line bg-raised/80 px-3 py-1 tracking-[0.12em] text-signal uppercase">agentic trading</span>
             <span className="inline-flex h-[26px] items-center gap-1.5 rounded-full border border-line bg-raised/80 px-3">
-              <span className="text-muted">backed by</span>
+              <span className="text-muted">built on</span>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/chains/base.webp" alt="" width={12} height={12} className="h-3 w-3 rounded-[2px]" />
               <span className="font-display text-[14px] leading-none font-bold tracking-tight text-ink">base</span>
