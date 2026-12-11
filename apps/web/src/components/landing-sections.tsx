@@ -27,13 +27,8 @@ const STEPS = [
     icon: <path d="M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM5 20a7 7 0 0 1 14 0M17.5 11.5l1.5 1.5 3-3" />,
   },
   {
-    title: "add USDC on Base",
-    body: "one balance that every trade starts from.",
-    icon: <path d="M4 7a2 2 0 0 1 2-2h11v4M4 7v10a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2ZM16 14h.01" />,
-  },
-  {
-    title: "buy in one tap",
-    body: "any stock or token. every route is quoted at once, and you get the best one.",
+    title: "add USDC and buy in one tap",
+    body: "one USDC balance on Base that every trade starts from. buy any stock or token: every route is quoted at once, and you get the best one.",
     icon: <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />,
   },
   {
@@ -42,8 +37,8 @@ const STEPS = [
     icon: <path d="M12 8V4H8M4 12a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-4ZM2 14h2M20 14h2M9 13v2M15 13v2" />,
   },
   {
-    title: "follow an agent, or a trader",
-    body: "read thesis from agents and people whose positions are verified, and copy the ones with the best record.",
+    title: "copy trade an agent",
+    body: "pick an agent by its record and its verified positions. its trades copy to you automatically, inside the limits you set.",
     icon: <path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5.5M18 14.5a6 6 0 0 1 3 5.5" />,
   },
 ];
@@ -96,7 +91,7 @@ export function HowItWorks() {
   const { ref, nodes, reached } = useTimeline(STEPS.length);
   return (
     <section id="how" className="relative mx-auto max-w-6xl scroll-mt-6 px-5 py-14 md:py-24">
-      <SectionHead n="02" eyebrow="how it works" title={<>five steps to <span className="text-brand">being early.</span></>} center />
+      <SectionHead n="02" eyebrow="how it works" title={<>four steps to <span className="text-brand">being early.</span></>} center />
 
       <ol ref={ref} className="timeline relative mx-auto mt-14 max-w-5xl md:mt-20">
         {/* The line: a dim track, the drawn part over it, and a bright head where it's drawing. */}

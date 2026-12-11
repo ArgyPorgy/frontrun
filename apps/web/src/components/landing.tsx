@@ -1,12 +1,13 @@
 "use client";
 
-import { formatPct, type BasketToken, type TrackerPostView } from "@frontrun/core";
-import { useQuery } from "@tanstack/react-query";
+import { formatPct, type BasketToken, type ChainKey, type TrackerPostView } from "@frontrun/core";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Wordmark } from "@/components/brand";
 import { Hero } from "@/components/landing-hero";
 import { HowItWorks, SectionHead } from "@/components/landing-sections";
+import { useStocks } from "@/components/landing-screens";
 import { Reveal } from "@/components/reveal";
 import { TokenIcon } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -15,7 +16,7 @@ import { useAuth } from "@/lib/auth";
 const CARD_LABEL = "num text-[11px] tracking-[0.14em] uppercase";
 
 const NAV = [
-  { label: "markets", href: "#markets" },
+  { label: "home", href: "#story-stocks" },
   { label: "how it works", href: "#how" },
   { label: "features", href: "#inside" },
   { label: "discover", href: "/discovery" },
@@ -60,17 +61,41 @@ function PostAvatar({ post, size }: { post: TrackerPostView; size: number }) {
   return <img src={post.authorAvatar} alt="" width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />;
 }
 
-const TAPE_ORDER = ["NVDA", "TSLA", "AAPL", "BTC", "ETH", "SOL", "EURC"];
-const TAPE_GROUPS = new Set(["stock", "crypto", "currency"]);
+/** Stocks in the ticker after the basket's own, in this order, from the app's live stock list. */
+const TAPE_STOCKS = ["META", "GOOGL", "MSFT", "AMZN", "SPCX"];
 
-/** The live ticker under the hero: stocks, crypto and currency only, never memes or trending tokens. */
+/** Well-known tokens added to the ticker, each read live from its token page's own endpoint. */
+const TAPE_TOKENS: { chain: ChainKey; address: string }[] = [
+  { chain: "ethereum", address: "0x514910771AF9Ca656af840dff83E8264EcF986CA" }, // LINK
+  { chain: "ethereum", address: "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984" }, // UNI
+  { chain: "ethereum", address: "0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9" }, // AAVE
+  { chain: "base", address: "0x940181a94A35A4569E4529A3CDfB74e38FD98631" }, // AERO
+  { chain: "base", address: "0x0b3e328455c4059EEb9e3f84b5543F74E24e7E1b" }, // VIRTUAL
+];
+
+const TAPE_ORDER = ["NVDA", "TSLA", "AAPL", ...TAPE_STOCKS, "BTC", "ETH", "SOL", "LINK", "UNI", "AAVE", "AERO", "VIRTUAL"];
+
+type TapeItem = Pick<BasketToken, "chain" | "address" | "symbol" | "imageUrl" | "change24h">;
+
+/** The live ticker under the hero: well-known stocks and crypto only, never memes, trending tokens or currencies. */
 function LiveTape() {
-  const picked = useBasket().filter((t) => TAPE_GROUPS.has(t.group));
+  const basket = useBasket().filter((t) => t.group === "stock" || t.group === "crypto");
+  const stocks = useStocks();
+  const tokens = useQueries({
+    queries: TAPE_TOKENS.map((t) => ({ queryKey: ["landing", "tape", t.chain, t.address], queryFn: () => api.token(t.chain, t.address), staleTime: 60_000, refetchInterval: 120_000 })),
+  });
+  const items: TapeItem[] = [
+    ...basket,
+    ...(stocks?.stocks ?? [])
+      .filter((x) => TAPE_STOCKS.includes(x.ticker) && x.priceChange24hPct != null)
+      .map((x) => ({ chain: "base" as ChainKey, address: x.address, symbol: x.ticker, imageUrl: x.imageUrl ?? "", change24h: x.priceChange24hPct! })),
+    ...tokens.flatMap((q, i) => (q.data ? [{ chain: TAPE_TOKENS[i]!.chain, address: TAPE_TOKENS[i]!.address, symbol: q.data.symbol, imageUrl: q.data.imageUrl ?? "", change24h: q.data.priceChangePct.h24 }] : [])),
+  ];
   const rank = (symbol: string) => (TAPE_ORDER.indexOf(symbol) + TAPE_ORDER.length + 1) % (TAPE_ORDER.length + 1);
-  const one = [...picked].sort((a, b) => rank(a.symbol) - rank(b.symbol));
+  const one = items.filter((t, i) => items.findIndex((u) => u.symbol === t.symbol) === i).sort((a, b) => rank(a.symbol) - rank(b.symbol));
   if (one.length < 4) return null;
   // Repeated so even a short list fills the widest screen; the loop still moves by exactly half.
-  const row = [...one, ...one];
+  const row = one.length < 12 ? [...one, ...one] : one;
   return (
     <div className="tape-hover relative overflow-hidden border-y border-line/50 py-3">
       <div className="animate-tape flex w-max">

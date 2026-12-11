@@ -390,12 +390,7 @@ function Lead({ step, i, active }: { step: Step; i: number; active: boolean }) {
   }
   return (
     <div className={common} style={style} aria-hidden={!active}>
-      <p className="num flex items-center justify-center gap-2 text-[11px] tracking-[0.14em] text-muted uppercase lg:justify-start">
-        <span className="text-signal">{String(i).padStart(2, "0")}</span>
-        <span className="h-3 w-px bg-line" />
-        {step.key}
-      </p>
-      <h2 className="font-display mt-2 text-[28px] leading-[1.02] font-semibold tracking-tight sm:text-[40px] lg:mt-4 lg:text-[clamp(38px,3.8vw,54px)]">{step.title}</h2>
+      <h2 className="font-display text-[28px] leading-[1.02] font-semibold tracking-tight sm:text-[40px] lg:text-[clamp(38px,3.8vw,54px)]">{step.title}</h2>
       <p className="mt-4 hidden max-w-[380px] text-[15px] leading-relaxed text-muted lg:block">{step.body}</p>
       {step.href && (
         <Link href={step.href} tabIndex={active ? undefined : -1} className="group font-display mt-6 hidden items-center gap-2 rounded-full border border-line bg-raised/70 px-5 py-2.5 text-sm font-semibold transition-colors hover:border-faint lg:inline-flex">
