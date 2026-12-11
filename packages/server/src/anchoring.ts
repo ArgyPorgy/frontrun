@@ -90,6 +90,20 @@ export function relayerEnabled(): boolean {
   return !!(e.ANCHOR_RELAYER_PRIVATE_KEY || e.GAS_TOPUP_PRIVATE_KEY);
 }
 
+/**
+ * Without its own key the relayer shares the gas wallet that tops people up, and in December its proof writes on
+ * Base emptied that wallet, so people couldn't fund their agents. While sharing, it leaves this much for them.
+ */
+const SHARED_GAS_RESERVE_WEI = 500_000_000_000_000n; // 0.0005 ETH: about 25 top-ups
+
+/** The relayer is waiting for its wallet to be refilled. Not a fault of the thesis or score being written. */
+export class RelayerLowOnGas extends Error {
+  constructor() {
+    super("The relayer is leaving the shared gas wallet's ETH for people's top-ups until it's refilled.");
+    this.name = "RelayerLowOnGas";
+  }
+}
+
 function relayerAccount() {
   const e = env();
   const key = e.ANCHOR_RELAYER_PRIVATE_KEY ?? e.GAS_TOPUP_PRIVATE_KEY;
@@ -101,6 +115,9 @@ function relayerAccount() {
 export async function relayerWrite(call: { address: Address; abi: Abi; functionName: string; args: readonly unknown[] }): Promise<Hex> {
   const account = relayerAccount();
   const client = evmClient(PROOF_CHAIN);
+  if (!env().ANCHOR_RELAYER_PRIVATE_KEY && (await client.getBalance({ address: account.address })) < SHARED_GAS_RESERVE_WEI) {
+    throw new RelayerLowOnGas();
+  }
   const { request } = await client.simulateContract({ account, address: call.address, abi: call.abi, functionName: call.functionName, args: call.args });
   const wallet = createWalletClient({ account, chain: base, transport: http(env().BASE_RPC_URL) });
   const hash = await wallet.writeContract({ ...request, dataSuffix: builderCodeSuffix() });
@@ -144,6 +161,7 @@ export async function findAnchorTx(hash: Hex): Promise<Hex | null> {
  * Without this, a long outage would leave every thesis in the queue permanently unanchored.
  */
 export function isThesisSpecificFailure(err: unknown): boolean {
+  if (err instanceof RelayerLowOnGas) return false;
   if (!(err instanceof BaseError)) return true;
   const reverted = err.walk((e) => e instanceof ContractFunctionRevertedError) as ContractFunctionRevertedError | null;
   return !!reverted && reverted.data?.errorName !== "NotRelayer";

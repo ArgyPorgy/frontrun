@@ -146,12 +146,24 @@ export async function ensureGasForSetup(args: { chain: ChainKey; address: string
   if (balance >= BigInt(topup) / 2n) return false;
 
   const account = privateKeyToAccount(normalizePrivateKey(key));
+  // An empty gas wallet is ours to fix, so say so plainly rather than fail with a generic error.
+  const empty = () => {
+    logger.error({ chain, wallet: account.address }, "ALERT: the gas top-up wallet is out of funds; refill it");
+    return new AppError(503, "gas_wallet_empty", "The app can't cover the network fee right now, so nothing was sent. It's been flagged and will be fixed shortly.");
+  };
+  const ours = await public_.getBalance({ address: account.address });
+  if (ours < (BigInt(topup) * 3n) / 2n) throw empty();
   const wallet = createWalletClient({ account, chain: viemChain(chain), transport: http() });
   // A wallet upgraded for gasless trading (EIP-7702) is a smart account: a payment carrying data reads as a call to
   // a function it doesn't have, and reverts. Those get a plain payment; only a bare wallet's carries the Builder Code.
   const code = await public_.getCode({ address: address as Hex }).catch(() => undefined);
   const upgraded = !!code && code !== "0x";
-  const hash = await wallet.sendTransaction({ to: address as Hex, value: BigInt(topup), ...(upgraded ? {} : { data: builderCodeSuffix() }) });
+  const hash = await wallet
+    .sendTransaction({ to: address as Hex, value: BigInt(topup), ...(upgraded ? {} : { data: builderCodeSuffix() }) })
+    .catch((err: unknown) => {
+      if (err instanceof Error && /exceeds the balance|insufficient funds/i.test(err.message)) throw empty();
+      throw err;
+    });
   await public_.waitForTransactionReceipt({ hash, timeout: 60_000 });
 
   const price = await nativePriceUsd(chain).catch(() => "0");
