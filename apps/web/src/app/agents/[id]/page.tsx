@@ -1,6 +1,6 @@
 "use client";
 
-import { D, UNVERIFIED_CLAIM, formatPrice, formatQty, formatUsd, isPositiveDecimal, modelShortName, shortAddress, timeAgo, type AgentAction, type AgentDetailView, type AgentRunView } from "@frontrun/core";
+import { D, UNVERIFIED_CLAIM, formatPrice, formatUsd, isPositiveDecimal, modelShortName, shortAddress, timeAgo, type AgentAction, type AgentDetailView, type AgentRunView } from "@frontrun/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -8,12 +8,13 @@ import { useState } from "react";
 import { AgentBadge, AgentForm, thinkLabel, type AgentFormValues } from "@/components/agents";
 import { PerpPositionRow } from "@/components/perps";
 import { AgentArcMove } from "@/components/arc-move";
-import { Avatar, Button, EmptyState, Pct, RowSkeletons, Segmented, Sheet, Stat, TokenIcon } from "@/components/ui";
+import { Avatar, Button, EmptyState, RowSkeletons, Segmented, Sheet, Stat, TokenIcon } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useBalance, useConfig } from "@/lib/hooks";
 import { useToast } from "@/lib/toast";
 import { Markdown } from "@/components/markdown";
+import { openCount, ProfileHistory, ProfileLending, ProfilePositions } from "@/components/profile-activity";
 
 function MoneySheet({ agent, kind, onClose }: { agent: AgentDetailView; kind: "fund" | "withdraw" | null; onClose(): void }) {
   const { wallet } = useAuth();
@@ -176,12 +177,19 @@ export default function AgentPage() {
   const { status, login } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const [tab, setTab] = useState<"log" | "positions" | "perps">("log");
+  const [tab, setTab] = useState<"log" | "positions" | "perps" | "lending" | "history">("log");
   const [money, setMoney] = useState<"fund" | "withdraw" | null>(null);
   const [editing, setEditing] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const agent = useQuery({ queryKey: ["agents", id], queryFn: () => api.agent(id), enabled: status === "in", refetchInterval: 30_000 });
   const runs = useQuery({ queryKey: ["agents", id, "runs"], queryFn: () => api.agentRuns(id), enabled: status === "in", refetchInterval: 15_000 });
+  // Lending is public per account, so it's read the same way a profile reads it.
+  const agentName = agent.data?.user.username;
+  const lending = useQuery({
+    queryKey: ["user-lending", agentName],
+    queryFn: () => api.userLending(agentName!),
+    enabled: !!agentName && (tab === "positions" || tab === "lending" || tab === "history"),
+  });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["agents", id] });
 
   const toggle = useMutation({
@@ -274,8 +282,10 @@ export default function AgentPage() {
           onChange={setTab}
           options={[
             { value: "log", label: "Decision log" },
-            { value: "positions", label: `Positions ${a.portfolio.open.length}` },
+            { value: "positions", label: `Positions ${openCount({ spot: a.portfolio, perps: a.perps, lending: lending.data })}` },
             { value: "perps", label: `Perps ${a.perps.filter((p) => p.status === "open" || p.status === "pending").length}` },
+            { value: "lending", label: "Lending" },
+            { value: "history", label: "History" },
           ]}
         />
         {tab === "log" ? (
@@ -298,34 +308,30 @@ export default function AgentPage() {
           ) : (
             <EmptyState title="No perps yet" body="Perps it opens show here, with the reason it gave for each one." />
           )
+        ) : tab === "lending" ? (
+          <ProfileLending lending={lending.data} loading={lending.isLoading} />
+        ) : tab === "history" ? (
+          <ProfileHistory data={{ spot: a.portfolio, perps: a.perps, lending: lending.data, trades: undefined, loading: lending.isLoading }} />
         ) : (
-          <div className="divide-y divide-line/60">
-            {a.portfolio.open.map((p) => (
-              <Link key={p.id} href={`/token/${p.token.chain}/${p.token.address}`} className="flex items-center gap-3 px-4 py-3">
-                <TokenIcon symbol={p.token.symbol} imageUrl={p.token.imageUrl} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{p.token.symbol}</p>
-                  <p className="num text-xs text-muted">
-                    {formatQty(p.qty)} @ {formatPrice(p.avgEntryUsd)}
-                  </p>
+          <ProfilePositions
+            data={{ spot: a.portfolio, perps: a.perps, lending: lending.data, trades: undefined, loading: lending.isLoading }}
+            orders={{
+              count: a.orders.length,
+              node: (
+                <div className="divide-y divide-line/60">
+                  {a.orders.map((o) => (
+                    <div key={o.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+                      <TokenIcon symbol={o.token.symbol} imageUrl={o.token.imageUrl} />
+                      <p className="min-w-0 flex-1 truncate">
+                        {o.type.replace("_", " ")} on {o.token.symbol}
+                      </p>
+                      <p className="num text-muted">at {formatPrice(o.triggerPriceUsd)}</p>
+                    </div>
+                  ))}
                 </div>
-                <div className="text-right">
-                  <p className="num font-medium">{formatUsd(p.valueUsd)}</p>
-                  <Pct value={p.returnPct} className="text-xs" />
-                </div>
-              </Link>
-            ))}
-            {a.orders.map((o) => (
-              <div key={o.id} className="flex items-center gap-3 px-4 py-3 text-sm">
-                <TokenIcon symbol={o.token.symbol} imageUrl={o.token.imageUrl} />
-                <p className="min-w-0 flex-1 truncate">
-                  {o.type.replace("_", " ")} on {o.token.symbol}
-                </p>
-                <p className="num text-muted">at {formatPrice(o.triggerPriceUsd)}</p>
-              </div>
-            ))}
-            {!a.portfolio.open.length && !a.orders.length && <EmptyState title="Nothing open" />}
-          </div>
+              ),
+            }}
+          />
         )}
       </div>
 

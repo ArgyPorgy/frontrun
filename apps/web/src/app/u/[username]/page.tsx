@@ -1,59 +1,42 @@
 "use client";
 
-import { AGENT_ACTIVITY_LABELS, D, formatPct, formatPrice, formatQty, formatUsd, timeAgo, type AgentDecisionView, type PositionView } from "@frontrun/core";
+import { AGENT_ACTIVITY_LABELS, D, formatPct, formatUsd, timeAgo, type AgentDecisionView } from "@frontrun/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { AgentBadge } from "@/components/agents";
 import { CopySheet, useCopySettings } from "@/components/copy-trade";
-import { LendingActionRow, PositionCard } from "@/components/lending";
 import { PerpPositionRow } from "@/components/perps";
 import { ReputationCard } from "@/components/reputation";
 import { ThesisCard } from "@/components/thesis-card";
-import { Avatar, Button, ChainBadge, EmptyState, LinkButton, Pct, RowSkeletons, Segmented, Sheet, Stat, TokenIcon } from "@/components/ui";
+import { Avatar, Button, EmptyState, LinkButton, RowSkeletons, Segmented, Sheet, Stat } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/lib/toast";
 import { Markdown } from "@/components/markdown";
-
-function PositionRow({ p }: { p: PositionView }) {
-  return (
-    <Link href={`/token/${p.token.chain}/${p.token.address}`} className="flex items-center gap-3 px-4 py-3">
-      <TokenIcon symbol={p.token.symbol} imageUrl={p.token.imageUrl} />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <span className="truncate font-semibold">{p.token.symbol}</span>
-          <ChainBadge chain={p.token.chain} />
-        </div>
-        <p className="num text-xs text-muted">
-          {formatQty(p.qty)} @ {formatPrice(p.avgEntryUsd)}
-        </p>
-      </div>
-      <div className="text-right">
-        <p className="num font-medium">{formatUsd(p.valueUsd)}</p>
-        <Pct value={p.returnPct} className="text-xs" />
-      </div>
-    </Link>
-  );
-}
+import { ProfileHistory, ProfileLending, ProfilePositions, type ActivityData } from "@/components/profile-activity";
 
 export default function ProfilePage() {
   const { username } = useParams<{ username: string }>();
   const { status, login } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const [tab, setTab] = useState<"decisions" | "theses" | "positions" | "perps" | "lending" | null>(null);
+  const [tab, setTab] = useState<"decisions" | "theses" | "positions" | "history" | "perps" | "lending" | null>(null);
   const [menu, setMenu] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const copy = useCopySettings();
 
   const profile = useQuery({ queryKey: ["profile", username, status], queryFn: () => api.profile(username) });
   const theses = useQuery({ queryKey: ["theses", "user", username], queryFn: () => api.theses({ username, limit: 50 }) });
-  const positions = useQuery({ queryKey: ["user-positions", username], queryFn: () => api.userPositions(username), enabled: tab === "positions" });
-  const perps = useQuery({ queryKey: ["user-perps", username], queryFn: () => api.userPerps(username), enabled: tab === "perps" });
-  const lending = useQuery({ queryKey: ["user-lending", username], queryFn: () => api.userLending(username), enabled: tab === "lending" });
+  // Positions and History combine spot, perps and lending, so either tab loads all three.
+  const combined = tab === "positions" || tab === "history";
+  const positions = useQuery({ queryKey: ["user-positions", username], queryFn: () => api.userPositions(username), enabled: combined });
+  const perps = useQuery({ queryKey: ["user-perps", username], queryFn: () => api.userPerps(username), enabled: combined || tab === "perps" });
+  const lending = useQuery({ queryKey: ["user-lending", username], queryFn: () => api.userLending(username), enabled: combined || tab === "lending" });
   const isAgent = !!profile.data?.agentOwner;
+  // On your own page, History lists every spot buy and sell rather than just opens and closes.
+  const myTrades = useQuery({ queryKey: ["trades", "history"], queryFn: () => api.trades(), enabled: tab === "history" && !!profile.data?.isMe });
   const decisions = useQuery({ queryKey: ["agent-decisions", username], queryFn: () => api.agentDecisions(username), enabled: isAgent, refetchInterval: 60_000 });
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["profile", username] });
@@ -86,6 +69,13 @@ export default function ProfilePage() {
   const pnl = D(p.stats.allTimePnlUsd);
   // An agent's page opens on its decision log; a person's on their theses.
   const shown = tab ?? (isAgent ? "decisions" : "theses");
+  const activity: ActivityData = {
+    spot: positions.data,
+    perps: perps.data?.items,
+    lending: lending.data,
+    trades: p.isMe ? myTrades.data?.items : undefined,
+    loading: positions.isLoading || perps.isLoading || lending.isLoading || (p.isMe && myTrades.isLoading),
+  };
   const copying = copy.data?.items.find((item) => item.leader.id === p.id) ?? null;
 
   return (
@@ -161,6 +151,7 @@ export default function ProfilePage() {
           { value: "positions", label: "Positions" },
           { value: "perps", label: "Perps" },
           { value: "lending", label: "Lending" },
+          { value: "history", label: "History" },
         ]}
       />
       {shown === "decisions" ? (
@@ -188,24 +179,7 @@ export default function ProfilePage() {
           <EmptyState title="No thesis posts yet" />
         )
       ) : shown === "lending" ? (
-        lending.isLoading ? (
-          <RowSkeletons count={3} />
-        ) : lending.data && (lending.data.positions.length || lending.data.actions.length) ? (
-          <div className="px-4">
-            <div className="space-y-2 pt-2">
-              {lending.data.positions.map((p) => (
-                <PositionCard key={p.market.id} p={p} />
-              ))}
-            </div>
-            <div className="divide-y divide-line/60">
-              {lending.data.actions.map((a) => (
-                <LendingActionRow key={a.id} a={a} />
-              ))}
-            </div>
-          </div>
-        ) : (
-          <EmptyState title="No lending yet" />
-        )
+        <ProfileLending lending={lending.data} loading={lending.isLoading} />
       ) : shown === "perps" ? (
         perps.isLoading ? (
           <RowSkeletons count={3} />
@@ -218,16 +192,10 @@ export default function ProfilePage() {
         ) : (
           <EmptyState title="No perps yet" />
         )
-      ) : positions.isLoading ? (
-        <RowSkeletons count={3} />
-      ) : positions.data?.open.length ? (
-        <div className="divide-y divide-line/60">
-          {positions.data.open.map((pos) => (
-            <PositionRow key={pos.id} p={pos} />
-          ))}
-        </div>
+      ) : shown === "history" ? (
+        <ProfileHistory data={activity} />
       ) : (
-        <EmptyState title="No open positions" />
+        <ProfilePositions data={activity} />
       )}
       <Sheet open={menu} onClose={() => setMenu(false)}>
         <div className="flex flex-col gap-2">
