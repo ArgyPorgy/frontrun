@@ -1,11 +1,12 @@
 "use client";
 
-import { D, formatPrice, formatQty, formatUsd, portfolioTotals, timeAgo, type PositionView } from "@frontrun/core";
+import { D, formatPrice, formatQty, formatUsd, portfolioTotals, type PositionView } from "@frontrun/core";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Button, ChainBadge, EmptyState, LinkButton, LiveNumber, PageTitle, Pct, RowSkeletons, Segmented, Stat, TokenIcon } from "@/components/ui";
+import { Button, ChainBadge, EmptyState, LinkButton, LiveNumber, PageTitle, Pct, RowSkeletons, Stat, TokenIcon } from "@/components/ui";
 import { OpenOrders } from "@/components/orders-list";
+import { PositionsTabs } from "@/components/positions-tabs";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useSocket } from "@/lib/socket";
@@ -62,26 +63,8 @@ function OpenRow({ p, price }: { p: PositionView; price: string | null }) {
   );
 }
 
-function ClosedRow({ p }: { p: PositionView }) {
-  const realized = D(p.realizedPnlUsd);
-  return (
-    <Link href={`/token/${p.token.chain}/${p.token.address}`} className="flex items-center gap-3 px-4 py-3 active:bg-surface md:hover:bg-surface">
-      <TokenIcon symbol={p.token.symbol} imageUrl={p.token.imageUrl} />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <span className="truncate font-semibold">{p.token.symbol}</span>
-          <ChainBadge chain={p.token.chain} />
-        </div>
-        <p className="text-xs text-muted">Closed {p.closedAt ? timeAgo(p.closedAt) : ""} ago</p>
-      </div>
-      <span className={`num font-medium ${realized.lt(0) ? "text-down" : "text-up"}`}>{formatUsd(realized.toFixed(), { sign: true })}</span>
-    </Link>
-  );
-}
-
 export default function PortfolioPage() {
   const { status, login } = useAuth();
-  const [tab, setTab] = useState<"open" | "closed">("open");
   const query = useQuery({ queryKey: ["portfolio"], queryFn: () => api.portfolio(), enabled: status === "in", refetchInterval: 30_000 });
   const open = useMemo(() => query.data?.open ?? [], [query.data]);
   const live = useLivePrices(open);
@@ -97,7 +80,7 @@ export default function PortfolioPage() {
   }, [open, live, query.data]);
 
   if (status === "out") {
-    return <EmptyState title="Your portfolio lives here" body="Sign in to see positions and all-time PnL." action={<Button onClick={login}>Sign in</Button>} />;
+    return <EmptyState title="Your portfolio lives here" body="Sign in to see positions and all time PnL." action={<Button onClick={login}>Sign in</Button>} />;
   }
   if (query.isLoading || status === "loading") return <RowSkeletons />;
   if (!query.data || !totals) return <EmptyState title="Couldn't load your portfolio" action={<Button variant="secondary" onClick={() => void query.refetch()}>Retry</Button>} />;
@@ -121,35 +104,8 @@ export default function PortfolioPage() {
           <Stat label="Unrealized" value={<span className={D(totals.unrealizedUsd).lt(0) ? "text-down" : "text-up"}>{formatUsd(totals.unrealizedUsd, { sign: true })}</span>} />
         </div>
       </section>
-      <Segmented
-        className="px-3 pb-1"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "open", label: `Open ${open.length}` },
-          { value: "closed", label: `Closed ${query.data.closed.length}` },
-        ]}
-      />
       <OpenOrders showToken />
-      {tab === "open" ? (
-        open.length ? (
-          <div className="divide-y divide-line/60">
-            {open.map((p) => (
-              <OpenRow key={p.id} p={p} price={priceOf(p)} />
-            ))}
-          </div>
-        ) : (
-          <EmptyState title="No open positions" body="Find a token you believe in and buy it in one tap." action={<LinkButton href="/discovery">Browse trending</LinkButton>} />
-        )
-      ) : query.data.closed.length ? (
-        <div className="divide-y divide-line/60">
-          {query.data.closed.map((p) => (
-            <ClosedRow key={p.id} p={p} />
-          ))}
-        </div>
-      ) : (
-        <EmptyState title="Nothing closed yet" />
-      )}
+      <PositionsTabs layout="page" showAllTime={false} openSpotRow={(p) => <OpenRow p={p} price={priceOf(p)} />} />
     </div>
   );
 }

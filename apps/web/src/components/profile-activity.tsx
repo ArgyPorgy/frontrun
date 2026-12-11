@@ -22,7 +22,7 @@ export interface ActivityData {
   loading: boolean;
 }
 
-const LIVE_PERP = new Set(["pending", "open", "closing"]);
+export const LIVE_PERP = new Set(["pending", "open", "closing"]);
 
 function SectionTitle({ children, count }: { children: ReactNode; count: number }) {
   return (
@@ -128,9 +128,9 @@ export function ProfileLending({ lending, loading }: { lending: ActivityData["le
   );
 }
 
-type Kind = "spot" | "perps" | "lending";
+export type Kind = "spot" | "perps" | "lending";
 
-interface Entry {
+export interface Entry {
   id: string;
   at: string;
   kind: Kind;
@@ -179,7 +179,7 @@ function spotFromPositions(spot: NonNullable<ActivityData["spot"]>): Entry[] {
         <span className="text-up">Bought</span> {p.token.symbol}
       </>
     ),
-    detail: p.closedAt ? (Number(p.avgEntryUsd) > 0 ? `entry ${formatPrice(p.avgEntryUsd)}` : "") : `${formatQty(p.qty)} @ ${formatPrice(p.avgEntryUsd)} · still held`,
+    detail: p.closedAt ? (Number(p.avgEntryUsd) > 0 ? `entry ${formatPrice(p.avgEntryUsd)}` : "") : [Number(p.costBasisUsd) > 0 && `${formatUsd(p.costBasisUsd)} in`, `${formatQty(p.qty)} @ ${formatPrice(p.avgEntryUsd)}`, "still held"].filter(Boolean).join(" · "),
     pnl: null,
     href: `/token/${p.token.chain}/${p.token.address}`,
   }));
@@ -263,7 +263,7 @@ function PnlText({ value, className = "" }: { value: number; className?: string 
   return <span className={`num ${value < 0 ? "text-down" : value > 0 ? "text-up" : "text-muted"} ${className}`}>{formatUsd(value, { sign: true })}</span>;
 }
 
-function HistoryRow({ e }: { e: Entry }) {
+export function HistoryRow({ e }: { e: Entry }) {
   const body = (
     <>
       <span className="shrink-0">{e.icon}</span>
@@ -284,7 +284,7 @@ function HistoryRow({ e }: { e: Entry }) {
   );
   const cls = "flex items-center gap-3 px-4 py-3";
   return e.href ? (
-    <Link href={e.href} className={`${cls} hover:bg-surface`}>
+    <Link href={e.href} className={`${cls} active:bg-surface md:hover:bg-surface`}>
       {body}
     </Link>
   ) : (
@@ -292,29 +292,53 @@ function HistoryRow({ e }: { e: Entry }) {
   );
 }
 
-/** Every trade, perp and lending move, newest first, with the profit or loss on each one that closed. */
-export function ProfileHistory({ data }: { data: ActivityData }) {
-  const [kind, setKind] = useState<Kind | "all">("all");
-  if (data.loading) return <RowSkeletons count={4} />;
-  const entries = [
+/** Every spot trade, perp open and close, and lending move, newest first. */
+export function buildHistory(data: Omit<ActivityData, "loading">): Entry[] {
+  return [
     ...(data.trades ? spotFromTrades(data.trades) : data.spot ? spotFromPositions(data.spot) : []),
     ...perpEntries(data.perps ?? []),
     ...lendingEntries(data.lending?.actions ?? []),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
+/** The API returns at most this many lending moves; past it, older deposits may be missing from the sum. */
+const LENDING_ACTION_CAP = 50;
+
+/**
+ * Interest earned on USDC deposits: what's in the markets now, plus what came out, minus what went in.
+ * Null when the move list may be cut off, since a missing deposit would read as profit.
+ */
+function lendingInterest(lending: ActivityData["lending"]): number | null {
+  if (!lending || lending.actions.length >= LENDING_ACTION_CAP) return null;
+  let net = lending.positions.reduce((sum, p) => sum + Number(p.suppliedUsd), 0);
+  for (const a of lending.actions) {
+    if (a.status !== "done" || a.asset !== "USDC") continue;
+    if (a.action === "supply") net -= Number(a.amount);
+    else if (a.action === "withdraw") net += Number(a.amount);
+  }
+  return Math.abs(net) < 0.00005 ? 0 : net;
+}
+
+/** Every trade, perp and lending move, newest first, with the profit or loss on each one that closed. */
+export function ProfileHistory({ data }: { data: ActivityData }) {
+  const [kind, setKind] = useState<Kind | "all">("all");
+  if (data.loading) return <RowSkeletons count={4} />;
+  const entries = buildHistory(data);
   if (!entries.length) return <EmptyState title="No history yet" body="Every spot trade, perp and lending move shows up here." />;
 
   const realized = (k: Kind) => entries.filter((e) => e.kind === k && e.pnl !== null).reduce((sum, e) => sum + e.pnl!, 0);
   const closedCount = entries.filter((e) => e.pnl !== null).length;
+  const interest = lendingInterest(data.lending);
   const shown = kind === "all" ? entries : entries.filter((e) => e.kind === kind);
   const kinds = (["spot", "perps", "lending"] as const).filter((k) => entries.some((e) => e.kind === k));
 
   return (
     <div className="pb-4">
-      <div className="mx-4 mt-3 grid grid-cols-3 gap-3 rounded-2xl bg-surface p-3">
+      <div className="mx-4 mt-3 grid grid-cols-2 gap-3 rounded-2xl bg-surface p-3 sm:grid-cols-4">
         <div>
-          <p className="text-xs text-muted">Realized PnL</p>
+          <p className="text-xs text-muted">Total PnL</p>
           <p className="mt-0.5 text-base font-semibold">
-            <PnlText value={realized("spot") + realized("perps")} />
+            <PnlText value={realized("spot") + realized("perps") + (interest ?? 0)} />
           </p>
           <p className="text-[11px] text-faint">
             {closedCount} closed {closedCount === 1 ? "trade" : "trades"}
@@ -331,6 +355,11 @@ export function ProfileHistory({ data }: { data: ActivityData }) {
           <p className="mt-0.5 text-base font-semibold">
             <PnlText value={realized("perps")} />
           </p>
+        </div>
+        <div>
+          <p className="text-xs text-muted">Lending</p>
+          <p className="mt-0.5 text-base font-semibold">{interest === null ? <span className="num text-muted">—</span> : <PnlText value={interest} />}</p>
+          <p className="text-[11px] text-faint">interest earned</p>
         </div>
       </div>
       {kinds.length > 1 && (

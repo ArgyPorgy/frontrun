@@ -130,7 +130,7 @@ export default function ProfilePage() {
           )}
         </div>
         <div className="mt-4 grid grid-cols-3 gap-3 rounded-2xl bg-surface p-3">
-          <Stat label="All-time PnL" value={<span className={pnl.lt(0) ? "text-down" : "text-up"}>{formatUsd(pnl.toFixed(), { sign: true })}</span>} />
+          <Stat label="All time PnL" value={<span className={pnl.lt(0) ? "text-down" : "text-up"}>{formatUsd(pnl.toFixed(), { sign: true })}</span>} />
           <Stat label="Win rate" value={p.stats.winRate !== null ? formatPct(p.stats.winRate, { sign: false }) : "—"} />
           <Stat
             label="Thesis accuracy"

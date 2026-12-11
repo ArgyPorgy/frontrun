@@ -1,6 +1,6 @@
 "use client";
 
-import { D, cleanAmountInput, formatCompactUsd, formatPrice, formatQty, formatUsd, parseAmountInput, type ChainKey, type PositionView, type TokenListItem, HOME_CHAIN } from "@frontrun/core";
+import { D, cleanAmountInput, formatCompactUsd, formatPrice, formatUsd, parseAmountInput, type ChainKey, type TokenListItem, HOME_CHAIN } from "@frontrun/core";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,26 +11,15 @@ import { useLivePrice } from "@/lib/socket";
 import { useToast } from "@/lib/toast";
 import { useTradeRunner } from "@/lib/trade";
 import { TelegramLogo, XLogo } from "./brand";
-import { OpenOrders } from "./orders-list";
+import { PositionsTabs, TokenWithChain } from "./positions-tabs";
 import { CHAIN_OPTIONS, ThesisFeed } from "./thesis-feed";
 import { TrackerFeed } from "./tracker-feed";
-import { Button, ChainLogo, EmptyState, LiveNumber, Pct, PillFilter, RowSkeletons, Segmented, TokenIcon } from "./ui";
+import { Button, EmptyState, LiveNumber, Pct, PillFilter, RowSkeletons, Segmented } from "./ui";
 import { TokenFilters, applyMarketFilters, useMarketFilters } from "./token-filters";
 
 const LIVE_ROWS = 20;
 const QUICK_BUY_KEY = "frontrun.quickBuy";
 const TABLE_COLUMNS = "grid-cols-[minmax(150px,1.6fr)_repeat(4,minmax(72px,1fr))_76px]";
-
-function TokenWithChain({ symbol, imageUrl, chain, size = 34 }: { symbol: string; imageUrl: string | null; chain: ChainKey; size?: number }) {
-  return (
-    <span className="relative shrink-0">
-      <TokenIcon symbol={symbol} imageUrl={imageUrl} size={size} />
-      <span className="absolute -right-1 -bottom-1 rounded-full ring-2 ring-surface">
-        <ChainLogo chain={chain} size={Math.round(size * 0.42)} />
-      </span>
-    </span>
-  );
-}
 
 function Panel({ title, right, children, className = "" }: { title?: string; right?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
@@ -269,60 +258,10 @@ function TokensPanel({ items: allItems, isLoading, isError, attribution, tab, se
   );
 }
 
-function PositionRow({ p }: { p: PositionView }) {
-  const closed = !!p.closedAt;
-  const value = closed ? p.realizedPnlUsd : p.valueUsd;
-  const realizedUp = D(p.realizedPnlUsd).gte(0);
-  return (
-    <Link href={`/token/${p.token.chain}/${p.token.address}`} className="flex items-center gap-2.5 px-4 py-2.5 transition-colors hover:bg-raised/60">
-      <TokenWithChain symbol={p.token.symbol} imageUrl={p.token.imageUrl} chain={p.token.chain} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">{p.token.symbol}</span>
-        <span className="num block truncate text-xs text-muted">{closed ? "Closed" : `${formatQty(p.qty)} ${p.token.symbol}`}</span>
-      </span>
-      <span className="shrink-0 text-right">
-        <span className={`num block text-sm font-medium ${closed ? (realizedUp ? "text-up" : "text-down") : ""}`}>{formatUsd(value, closed ? { sign: true } : {})}</span>
-        {!closed && <Pct value={p.returnPct} className="block text-xs" />}
-      </span>
-    </Link>
-  );
-}
-
 function PositionsPanel() {
-  const { status, login } = useAuth();
-  const [view, setView] = useState<"open" | "closed" | "orders">("open");
-  const portfolio = useQuery({ queryKey: ["portfolio"], queryFn: () => api.portfolio(), enabled: status === "in", refetchInterval: 30_000 });
-  const rows = view === "open" ? portfolio.data?.open : view === "closed" ? portfolio.data?.closed : [];
-  const allTime = portfolio.data ? D(portfolio.data.totals.allTimeUsd) : null;
   return (
     <Panel title="Your positions" className="h-full">
-      <Segmented
-        className="shrink-0 px-3 pb-2"
-        value={view}
-        onChange={setView}
-        options={[
-          { value: "open", label: "Open" },
-          { value: "closed", label: "Closed" },
-          { value: "orders", label: "Orders" },
-        ]}
-      />
-      {status !== "in" ? (
-        <EmptyState title="Your positions live here" body="Sign in to trade any token from one USDC balance." action={<Button onClick={login}>Sign in</Button>} />
-      ) : portfolio.isLoading ? (
-        <RowSkeletons count={4} />
-      ) : (
-        <>
-          {allTime && (
-            <div className="num flex shrink-0 items-center justify-between border-b border-line/60 px-4 pb-2 text-xs text-muted">
-              <span>All-time PnL</span>
-              <span className={allTime.gte(0) ? "text-up" : "text-down"}>{formatUsd(allTime.toFixed(), { sign: true })}</span>
-            </div>
-          )}
-          <div className="relative min-h-0 flex-1 divide-y divide-line/40 overflow-y-auto">
-            {view === "orders" ? <OpenOrders showToken empty={<EmptyState title="No open orders" body="Set a limit, stop or take-profit from any token page." />} /> : rows?.length ? rows.map((p) => <PositionRow key={p.id} p={p} />) : <EmptyState title={view === "open" ? "Nothing open yet" : "Nothing closed yet"} body={view === "open" ? "Quick buy a token to get started." : undefined} />}
-          </div>
-        </>
-      )}
+      <PositionsTabs layout="panel" />
     </Panel>
   );
 }
