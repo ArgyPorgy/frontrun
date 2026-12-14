@@ -58,7 +58,6 @@ export default function AgentsPage() {
           Your agents{items.length ? ` · ${items.length} of ${AGENT_MAX_PER_USER}` : ""}
         </h2>
       )}
-      {status === "in" && atLimit && <p className="px-4 pb-1 text-xs text-faint">You have the most agents one account can run ({AGENT_MAX_PER_USER}). An agent with no USDC doesn&apos;t think or cost anything.</p>}
       {status !== "in" ? null : agents.isLoading ? (
         <RowSkeletons count={2} />
       ) : items.length ? (
@@ -97,7 +96,6 @@ export default function AgentsPage() {
       {!!items.length && !agents.data?.available && agents.data?.unavailableReason && <p className="px-4 py-3 text-xs text-faint">{agents.data.unavailableReason}</p>}
 
       <h2 className="px-4 pt-5 pb-1 text-sm font-semibold text-muted">All agents</h2>
-      <p className="px-4 pb-2 text-xs text-faint">Every agent people have deployed. Open one to see its trades and reasons, follow it, or copy its trades. Only its owner can fund it, withdraw or talk to it.</p>
       {all.isLoading ? (
         <RowSkeletons count={3} />
       ) : everyone.length ? (

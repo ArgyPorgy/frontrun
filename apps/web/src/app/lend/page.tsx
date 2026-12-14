@@ -89,15 +89,6 @@ export default function LendPage() {
             ))}
           </div>
         )}
-        {tab === "borrow" && (
-          <p className="mt-4 text-xs leading-snug text-faint">
-            Available is the USDC sitting in each market right now, which is what a borrow here can take. Morpho also runs fixed-rate, fixed-term markets (Midnight) whose offers show separately on Morpho&apos;s own app; those aren&apos;t borrowable through Front Run yet. Need collateral?{" "}
-            <Link href="/stocks" className="font-medium text-signal">
-              Buy stock tokens
-            </Link>{" "}
-            first. Front Run created the TSLA, AMZN and MSFT markets on Morpho, using Morpho's own oracle factory and Chainlink's Coinbase price feeds, the same setup as Morpho's listed stock markets. New markets start with little USDC to borrow until people lend into them.
-          </p>
-        )}
       </div>
       {open && <LendingSheet market={open.market} position={positionFor(open.market.id)} summary={me.data} initial={open.action} onClose={() => setOpen(null)} />}
     </div>

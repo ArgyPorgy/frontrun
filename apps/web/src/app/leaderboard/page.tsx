@@ -129,7 +129,6 @@ export default function LeaderboardPage() {
       {!!fresh.length && (
         <section className="mt-4">
           <h2 className="px-4 pb-1 text-sm font-semibold">Not scored yet</h2>
-          <p className="px-4 pb-2 text-xs text-muted">A score starts with the first closed position that had a thesis, or the first closed perp. Until then, here&apos;s everyone else, by realized profit.</p>
           <ul className="divide-y divide-line/60">
             {fresh.map((n) => (
               <NewcomerRow key={n.user.id} n={n} />
