@@ -186,8 +186,10 @@ function useFigures() {
   const stocks = useStocks();
   // The opening figure is always about stocks, and never a percentage: the day's trading volume across the
   // stocks you can buy here, and which one led it.
-  const stockVolume = stocks?.stocks.reduce((sum, x) => sum + (x.volume24hUsd ?? 0), 0);
-  const leader = stocks?.stocks.filter((x) => (x.volume24hUsd ?? 0) > 0).sort((a, b) => b.volume24hUsd! - a.volume24hUsd!)[0];
+  // Only stocks with a real market on Base count as ones you can buy; the rest are issued but have no pool yet.
+  const buyable = stocks?.stocks.filter((x) => x.tradable);
+  const stockVolume = buyable?.reduce((sum, x) => sum + (x.volume24hUsd ?? 0), 0);
+  const leader = buyable?.filter((x) => (x.volume24hUsd ?? 0) > 0).sort((a, b) => b.volume24hUsd! - a.volume24hUsd!)[0];
   const vault = bestVault(lending);
   const mover = topMover(trending);
   return [
@@ -195,7 +197,7 @@ function useFigures() {
       value: stocks && (stockVolume || null),
       format: (n: number) => formatCompactUsd(n),
       label: stocks
-        ? `traded in the last 24h across the ${stocks.stocks.length} tokenized stocks you can buy on frontrun.${leader ? ` ${leader.name} leads with ${formatCompactUsd(leader.volume24hUsd!)}.` : ""} live.`
+        ? `traded in the last 24h across the ${buyable?.length ?? 0} tokenized stocks you can buy on frontrun.${leader ? ` ${leader.name} leads with ${formatCompactUsd(leader.volume24hUsd!)}.` : ""} live.`
         : "traded in the last 24h across the tokenized stocks you can buy on frontrun.",
     },
     {

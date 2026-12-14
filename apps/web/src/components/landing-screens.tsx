@@ -241,7 +241,8 @@ export function DiscoverScreen() {
 
 export function StocksScreen() {
   const data = useStocks();
-  const stocks = data ? [...data.stocks].sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0)) : undefined;
+  // Only stocks with a real market, busiest first: one with no data would show a row of dashes.
+  const stocks = data ? data.stocks.filter((s) => s.tradable && s.priceUsd).sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0)) : undefined;
   const lead = stocks?.[0];
   return (
     <Screen

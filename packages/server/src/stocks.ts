@@ -61,15 +61,26 @@ const LIQUID_MIN_USD = 1_000;
 const TRADABLE_MIN_LIQUIDITY_USD = 1_000;
 const MAX_PLAUSIBLE_SHARE_USD = 25_000;
 
-/** Pool data for every stock token, 30 to a DexScreener call. Cached a minute, since there are over two hundred. */
+const LAST_GOOD_KEY = "stocks:snapshots:last";
+
+/**
+ * Pool data for every stock token, 30 to a DexScreener call, cached a minute since there are over two hundred.
+ * DexScreener sometimes refuses a burst; then the stocks it skipped keep their last known data, and an empty
+ * pass is never cached, so the landing page and Stocks page don't go blank for a minute.
+ */
 async function stockSnapshots(): Promise<Record<string, TokenSnapshot>> {
   return cachedJson("stocks:snapshots", 60, async () => {
     const addresses = STOCK_TOKENS.map((t) => normalizeAddress(HOME_CHAIN, t.address));
-    const out: Record<string, TokenSnapshot> = {};
+    const fresh: Record<string, TokenSnapshot> = {};
     for (let i = 0; i < addresses.length; i += DEX_BATCH_SIZE) {
-      const snaps = await fetchTokens(HOME_CHAIN, addresses.slice(i, i + DEX_BATCH_SIZE), "background").catch(() => new Map<string, TokenSnapshot>());
-      for (const [address, snap] of snaps) out[address] = snap;
+      const snaps = await fetchTokens(HOME_CHAIN, addresses.slice(i, i + DEX_BATCH_SIZE), "interactive").catch(() => new Map<string, TokenSnapshot>());
+      for (const [address, snap] of snaps) fresh[address] = snap;
     }
+    const lastRaw = await redis().get(LAST_GOOD_KEY);
+    const last = lastRaw ? (JSON.parse(lastRaw) as Record<string, TokenSnapshot>) : {};
+    if (!Object.keys(fresh).length && !Object.keys(last).length) throw new Error("No stock pool data yet; DexScreener didn't answer.");
+    const out = { ...last, ...fresh };
+    await redis().set(LAST_GOOD_KEY, JSON.stringify(out), "EX", 86_400);
     const liquid = Object.values(out).filter((s) => Number(s.liquidityUsd ?? 0) >= LIQUID_MIN_USD).map((s) => s.address);
     await redis().set(LIQUID_KEY, JSON.stringify(liquid), "EX", 3600);
     return out;
