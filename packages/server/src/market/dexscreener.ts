@@ -5,8 +5,7 @@ import {
   normalizeAddress,
   type ChainKey,
   type TokenSnapshot,
-  type WindowStats,
-} from "@frontrun/core";
+  type WindowStats, stockIcon } from "@frontrun/core";
 import { fetchJson, HttpError, RateLimiter } from "../http";
 import { logger } from "../logger";
 import { redis } from "../redis";
@@ -100,7 +99,7 @@ export function pairToSnapshot(chain: ChainKey, tokenAddress: string, pair: DexP
     address: normalizeAddress(chain, tokenAddress),
     symbol: token.symbol,
     name: token.name,
-    imageUrl: isBase ? (pair.info?.imageUrl ?? null) : null,
+    imageUrl: stockIcon(chain, tokenAddress) ?? (isBase ? (pair.info?.imageUrl ?? null) : null),
     priceUsd,
     marketCapUsd: isBase && pair.marketCap != null ? String(pair.marketCap) : null,
     fdvUsd: isBase && pair.fdv != null ? String(pair.fdv) : null,

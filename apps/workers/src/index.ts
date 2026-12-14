@@ -59,6 +59,7 @@ import {
   recordTick,
   watchLoanHealth,
   moveAgentOrdersOffFlash,
+  sweepPerpPrices,
 } from "@frontrun/server";
 import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 
@@ -236,6 +237,8 @@ async function main() {
   every("buy-alerts", 5_000, () => sendBuyAlerts());
   // Perps: featured prices stay warm for the market list, and positions follow the venue.
   every("perp-prices", 5_000, async () => refreshPerpPrices(await openPerpMarkets()), { leaseMs: 30_000 });
+  // Every other market's price, forty at a time, so the full list of over two hundred fills in.
+  every("perp-price-sweep", 12_000, () => sweepPerpPrices(), { leaseMs: 60_000 });
   every("perp-sync", 5_000, () => syncPerps(), { leaseMs: 60_000 });
   // Loans against stocks: a warning before a health factor gets near liquidation.
   every("loan-health", 5 * 60_000, () => watchLoanHealth(), { leaseMs: 5 * 60_000 });

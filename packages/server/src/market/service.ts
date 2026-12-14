@@ -19,6 +19,7 @@ import { flashAsset, flashSearch, type FlashSearchHit } from "../providers/flash
 import { KEYS, redis } from "../redis";
 import { fetchBoosts, fetchTokens, searchPairs } from "./dexscreener";
 import { llamaPrices } from "./defillama";
+import { liquidStockAddresses } from "../stocks";
 import { liveCandles, mergeCandles } from "./live-candles";
 import {
   GECKO_ATTRIBUTION,
@@ -50,7 +51,7 @@ export async function activeTokenKeys(limit: number): Promise<string[]> {
   await r.zremrangebyscore(KEYS.activeTokens, 0, cutoff);
   const watched = await r.zrevrange(KEYS.activeTokens, 0, limit - 1);
   // The stock tokens are always followed, so their charts keep a live edge even before anyone opens them.
-  const stocks = STOCK_TOKENS.map((t) => tokenKey(HOME_CHAIN, normalizeAddress(HOME_CHAIN, t.address)));
+  const stocks = (await liquidStockAddresses().catch(() => [] as string[])).map((a) => tokenKey(HOME_CHAIN, a));
   return [...new Set([...stocks, ...watched])];
 }
 

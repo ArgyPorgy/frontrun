@@ -52,6 +52,9 @@ type Row = typeof schema.lendingActions.$inferSelect;
 const fromUnits = (raw: bigint, decimals: number) => D(raw.toString()).div(D(10).pow(decimals));
 const usdc = (raw: bigint) => fromUnits(raw, 6);
 
+/** The stocks that can be borrowed against here: the collateral of the stock markets, once each. */
+const COLLATERAL_TOKENS = [...new Set(STOCK_MARKETS.map((m) => m.ticker))].map((t) => stockToken(t)!).filter(Boolean);
+
 function toView(row: Row): LendingActionView {
   return {
     id: row.id,
@@ -97,7 +100,7 @@ async function readPositions(address: string): Promise<{ raw: RawPosition[]; wal
     Promise.all(STOCK_MARKETS.map((m) => client.readContract({ address: MORPHO_BASE.blue as Hex, abi: MORPHO_ABI, functionName: "position", args: [m.id as Hex, owner] }))),
     Promise.all(STOCK_MARKETS.map((m) => readMarketState(m.id))),
     Promise.all(STOCK_MARKETS.map((m) => readOraclePrice(m).catch(() => null))),
-    Promise.all(STOCK_TOKENS.map((t) => client.readContract({ address: t.address as Hex, abi: erc20Abi, functionName: "balanceOf", args: [owner] }))),
+    Promise.all(COLLATERAL_TOKENS.map((t) => client.readContract({ address: t.address as Hex, abi: erc20Abi, functionName: "balanceOf", args: [owner] }))),
   ]);
   const vaultAssets = await Promise.all(
     MORPHO_USDC_VAULTS.map((v, i) => (vaultShares[i]! > 0n ? client.readContract({ address: v.address as Hex, abi: VAULT_ABI, functionName: "convertToAssets", args: [vaultShares[i]!] }) : Promise.resolve(0n))),
@@ -164,7 +167,7 @@ export async function lendingSummaryFor(address: string): Promise<LendingSummary
     totalBorrowedUsd: sum((p) => p.borrowedUsd),
     totalCollateralUsd: sum((p) => p.collateralUsd),
     walletUsdc: usdc(walletUsdc).toFixed(2),
-    stocks: STOCK_TOKENS.map((t, i) => {
+    stocks: COLLATERAL_TOKENS.map((t, i) => {
       const qty = fromUnits(stocks[i]!, t.decimals);
       const price = priceOf(t.ticker);
       return { ticker: t.ticker, symbol: t.symbol, qty: qty.toFixed(), usd: price === null ? null : qty.mul(price).toFixed(2) };

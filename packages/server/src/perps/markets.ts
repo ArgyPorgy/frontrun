@@ -15,6 +15,8 @@ export function verantaReader(): Veranta {
 
 const PRICE_KEY = (pairIndex: number) => `perps:price:${pairIndex}`;
 const PRICE_TTL_SECONDS = 60;
+/** Prices the sweep sets cover a full pass over the catalog, about a minute, with room to spare. */
+const SWEEP_PRICE_TTL_SECONDS = 180;
 
 /** Tokenized-stock season on Base, so stocks lead, then the crypto, FX and metals people expect. */
 const FEATURED_EQUITIES = [
@@ -115,6 +117,11 @@ async function catalog(): Promise<Catalog> {
   return cachedJson("perps:catalog", 60, loadCatalog);
 }
 
+/** Every listed market, for tools that need the whole catalog rather than the featured page. */
+export async function perpCatalog(): Promise<Catalog["markets"]> {
+  return (await catalog()).markets;
+}
+
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([
     p,
@@ -180,7 +187,23 @@ function featuredIndexes(markets: Catalog["markets"]): number[] {
   return [...equities, ...crypto, ...fx, ...metals].map((m) => m.pairIndex);
 }
 
-/** The markets shown first: stocks, then crypto, FX, metals and commodities. Others come from search. */
+const INLINE_PRICE_FETCHES = 24;
+const CLASS_ORDER: PerpAssetClass[] = ["equity", "crypto", "fx", "metal", "commodity", "index", "other"];
+
+/** Every market: the featured ones first, then the rest by asset class and open interest. */
+function allInOrder(markets: Catalog["markets"]): Catalog["markets"] {
+  const featured = featuredIndexes(markets);
+  const rank = new Map(featured.map((idx, i) => [idx, i]));
+  const oi = (m: CatalogMarket) => m.openInterest.longUsd + m.openInterest.shortUsd;
+  return [...markets].sort((a, b) => {
+    const fa = rank.get(a.pairIndex);
+    const fb = rank.get(b.pairIndex);
+    if (fa !== undefined || fb !== undefined) return (fa ?? Infinity) - (fb ?? Infinity);
+    return CLASS_ORDER.indexOf(a.assetClass) - CLASS_ORDER.indexOf(b.assetClass) || oi(b) - oi(a) || a.symbol.localeCompare(b.symbol);
+  });
+}
+
+/** The markets shown first: stocks, then crypto, FX, metals and commodities, then every other listed market. */
 export async function perpMarkets(
   opts: { assetClass?: PerpAssetClass; query?: string } = {},
 ): Promise<PerpMarketView[]> {
@@ -194,19 +217,23 @@ export async function perpMarkets(
             m.base.toLowerCase().includes(q),
         )
         .slice(0, 40)
-    : featuredIndexes(markets).map((i) =>
-        markets.find((m) => m.pairIndex === i)!,
-      );
+    : allInOrder(markets);
   const filtered = opts.assetClass
     ? chosen.filter((m) => m.assetClass === opts.assetClass)
     : chosen;
   const cached = await redis().mget(
     filtered.map((m) => PRICE_KEY(m.pairIndex)),
   );
-  // Anything the worker hasn't warmed yet is fetched now, in parallel, so a list never shows blanks for long.
+  // A few prices the worker hasn't warmed yet are fetched now, so the top of a list never shows blanks. The rest
+  // fill in as the worker gets to them: Veranta serves one price per request, and there are over two hundred markets.
+  let inline = 0;
   const prices = await Promise.all(
     filtered.map((m, i) =>
-      cached[i] ? Number(cached[i]) : withTimeout(perpPrice(m.pairIndex), 2500),
+      cached[i]
+        ? Number(cached[i])
+        : inline++ < INLINE_PRICE_FETCHES
+          ? withTimeout(perpPrice(m.pairIndex), 2500)
+          : null,
     ),
   );
   return filtered.map((m, i) => {
@@ -236,6 +263,35 @@ export async function refreshPerpPrices(extra: number[] = []): Promise<number> {
           }
         } catch {
           // Closed markets have no live price. They keep their last one until it expires.
+        }
+      }),
+    );
+  }
+  return done;
+}
+
+/**
+ * Worker: walks every market's price, a slice per run, so the full list fills in without bursts. The featured
+ * markets and open positions keep their own five-second refresh.
+ */
+let sweep = 0;
+export async function sweepPerpPrices(perRun = 40): Promise<number> {
+  const { markets } = await catalog();
+  if (!markets.length) return 0;
+  const slice = Array.from({ length: Math.min(perRun, markets.length) }, (_, i) => markets[(sweep + i) % markets.length]!);
+  sweep = (sweep + slice.length) % markets.length;
+  let done = 0;
+  for (let i = 0; i < slice.length; i += 8) {
+    await Promise.all(
+      slice.slice(i, i + 8).map(async (m) => {
+        try {
+          const price = await verantaReader().markets.price(m.pairIndex);
+          if (Number.isFinite(price) && price > 0) {
+            await redis().set(PRICE_KEY(m.pairIndex), String(price), "EX", SWEEP_PRICE_TTL_SECONDS);
+            done += 1;
+          }
+        } catch {
+          // A closed market has no live price; its last one stays until it expires.
         }
       }),
     );

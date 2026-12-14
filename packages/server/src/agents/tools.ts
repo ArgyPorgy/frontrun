@@ -375,7 +375,7 @@ async function stocks(): Promise<ToolOutcome> {
   return {
     result: {
       stockMarket: view.market.open ? `open until ${view.market.nextChange}` : `closed until ${view.market.nextChange}; the tokens still trade, but can drift from the share price`,
-      stocks: view.stocks.map((s) => ({
+      stocks: view.stocks.filter((s) => s.tradable).slice(0, 40).map((s) => ({
         ticker: s.ticker,
         symbol: s.symbol,
         name: s.name,

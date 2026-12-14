@@ -60,7 +60,11 @@ describe("stock markets", () => {
   });
 
   it("finds tokens by ticker, symbol or address", () => {
-    const nvda = STOCK_TOKENS[0]!;
+    const nvda = STOCK_TOKENS.find((t) => t.ticker === "NVDA")!;
+    // Every live Coinbase stock is listed, each with a logo where Coinbase has one, and the big names have feeds.
+    expect(STOCK_TOKENS.length).toBeGreaterThan(200);
+    expect(nvda.feed).toMatch(/^0x/);
+    expect(nvda.icon).toMatch(/^https:/);
     expect(stockToken("nvda")).toBe(nvda);
     expect(stockToken("NVDAc")).toBe(nvda);
     expect(stockToken(nvda.address.toLowerCase())).toBe(nvda);

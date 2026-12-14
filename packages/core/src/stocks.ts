@@ -78,6 +78,8 @@ export interface StockView {
   volume24hUsd: number | null;
   /** Can be borrowed against in a Morpho market on /lend. */
   lendable: boolean;
+  /** Has a DEX pool on Base, so it can be bought and sold here. */
+  tradable: boolean;
 }
 
 export interface StocksView {

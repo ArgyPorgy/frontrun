@@ -30,6 +30,7 @@ const FILTERS: Array<{ value: Filter; label: string }> = [
   { value: "fx", label: "FX" },
   { value: "metal", label: "Metals" },
   { value: "commodity", label: "Commodities" },
+  { value: "index", label: "Indices" },
 ];
 
 export default function PerpsPage() {

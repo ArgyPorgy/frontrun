@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BASE_USDC } from "./chains";
+import { GENERATED_PERP_ICONS, GENERATED_STOCK_MARKETS, GENERATED_STOCKS, GENERATED_USDC_VAULTS } from "./generated/assets";
 
 /**
  * Lending on Base: earn on USDC through Aave and Morpho, and borrow USDC against Coinbase's tokenized stocks
@@ -17,40 +18,41 @@ export const MORPHO_BASE = {
   chainlinkOracleFactory: "0x2DC205F24BCb6B311E5cdf0745B0741648Aebd3d",
 } as const;
 
-/** Coinbase's tokenized stocks on Base. Each tracks one share, has 8 decimals and a Chainlink feed run for Coinbase. */
+/**
+ * Coinbase's tokenized stocks on Base, every live one, from packages/core/src/generated/assets.ts (refreshed by
+ * scripts/sync-assets.ts from Coinbase's Tokenized Stocks API). Each has 8 decimals and tracks one share, adjusted
+ * for dividends and splits through a multiplier.
+ */
 export interface StockToken {
   ticker: string;
   symbol: string;
   name: string;
   address: string;
   decimals: number;
-  /** Chainlink "Coinbase <TICKER>" feed, 8 decimals, updated through US market hours on weekdays. */
-  feed: string;
+  /** Chainlink "Coinbase <TICKER>" NAV feed, 8 decimals, where Coinbase runs one. Only some stocks have it. */
+  feed: string | null;
+  /** Coinbase's own logo for it. */
+  icon: string | null;
 }
 
-export const STOCK_TOKENS: readonly StockToken[] = [
-  { ticker: "NVDA", symbol: "NVDAc", name: "NVIDIA", address: "0xb20000000000000000000078ee7ce2fE4908108C", decimals: 8, feed: "0x04689a41629776563E6822F76f2e57D148d28513" },
-  { ticker: "TSLA", symbol: "TSLAc", name: "Tesla", address: "0xb2000000000000000000001e800a7f5189430cD0", decimals: 8, feed: "0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4" },
-  { ticker: "AAPL", symbol: "AAPLc", name: "Apple", address: "0xb200000000000000000000C2e324d24d7eEcd1fb", decimals: 8, feed: "0x787f13dEa48Db0897CbCDD985de77809D837F988" },
-  { ticker: "GOOGL", symbol: "GOOGLc", name: "Alphabet", address: "0xb2000000000000000000002D0BA3164cc74f58B7", decimals: 8, feed: "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2" },
-  { ticker: "META", symbol: "METAc", name: "Meta", address: "0xb2000000000000000000008bC8786B856E61707C", decimals: 8, feed: "0x6526aE6797A76123638b863AeE4dD27Ba4E4b27D" },
-  { ticker: "AMZN", symbol: "AMZNc", name: "Amazon", address: "0xb200000000000000000000d9192b6B456483C2E8", decimals: 8, feed: "0x06A8E4b3aBB3B7543d8396FB2B763d22820cB295" },
-  { ticker: "MSFT", symbol: "MSFTc", name: "Microsoft", address: "0xB200000000000000000000Ab99cFa739E253872B", decimals: 8, feed: "0xeB10A6c9aa7E537aEd766C08c35Dae35B321b18c" },
-  { ticker: "SPCX", symbol: "SPCXc", name: "SpaceX", address: "0xb2000000000000000000007b9fcbd005511aCBd5", decimals: 8, feed: "0x6A634B235903C4ad6376892180d6fF8612e3Fa68" },
-];
+export const STOCK_TOKENS: readonly StockToken[] = GENERATED_STOCKS;
+
+const STOCK_LOOKUP = new Map<string, StockToken>();
+for (const t of STOCK_TOKENS) {
+  for (const key of [t.address, t.symbol, t.ticker]) if (!STOCK_LOOKUP.has(key.toLowerCase())) STOCK_LOOKUP.set(key.toLowerCase(), t);
+}
 
 export function stockToken(tickerOrAddress: string): StockToken | undefined {
-  const k = tickerOrAddress.toLowerCase();
-  return STOCK_TOKENS.find((t) => t.ticker.toLowerCase() === k || t.symbol.toLowerCase() === k || t.address.toLowerCase() === k);
+  return STOCK_LOOKUP.get(tickerOrAddress.toLowerCase());
 }
 
-/** Curated Morpho vaults that lend USDC on Base. Picked for size and curator track record. */
-export const MORPHO_USDC_VAULTS = [
-  { address: "0xeE8F4eC5672F09119b96Ab6fB59C27E1b7e44b61", name: "Gauntlet USDC Prime", curator: "Gauntlet" },
-  { address: "0xbeeF010f9cb27031ad51e3333f9aF9C6B1228183", name: "Steakhouse USDC", curator: "Steakhouse" },
-  { address: "0xc1256Ae5FF1cf2719D4937adb3bbCCab2E00A2Ca", name: "Moonwell Flagship USDC", curator: "Moonwell" },
-  { address: "0x7BfA7C4f149E7415b73bdeDfe609237e29CBF34A", name: "Spark USDC Vault", curator: "Spark" },
-] as const;
+/** Coinbase's logo for a stock token on Base, or null for anything else. */
+export function stockIcon(chain: string, address: string): string | null {
+  return chain === "base" ? (stockToken(address)?.icon ?? null) : null;
+}
+
+/** Morpho vaults that lend USDC on Base: the larger ones, with a curator and a sane yield. */
+export const MORPHO_USDC_VAULTS: ReadonlyArray<{ address: string; name: string; curator: string }> = GENERATED_USDC_VAULTS;
 
 /** A Morpho market that lends USDC against one stock token. Its id is the hash of these params. */
 export interface StockMarketDef {
@@ -58,21 +60,15 @@ export interface StockMarketDef {
   ticker: string;
   oracle: string;
   lltv: string;
-  /** Front Run created it. The others are Morpho's listed markets. */
+  /** Front Run created it (TSLA, AMZN and MSFT, on 2026-11-27). The others were made by other people. */
   ours: boolean;
 }
 
-export const STOCK_MARKETS: readonly StockMarketDef[] = [
-  { id: "0xb4b42dd66cef25614b94510a910d54b2c148e7621d22b4271566724beda63d13", ticker: "NVDA", oracle: "0x4F698C04d01d9CebCDd9494c189aBdD6C5453f84", lltv: "625000000000000000", ours: false },
-  { id: "0xae1a30486234bf7e7ac166c7c03d9bc5f2cd8a39be2c48e73c665ac7148c3c28", ticker: "AAPL", oracle: "0xEcC5c9bf18CB2CfC94C2f7EFf8BDd5837A60AB0e", lltv: "625000000000000000", ours: false },
-  { id: "0xa3913d896b7e9c0e0a84f1be27d376cf2065616101cb7c44674af8a154e684cc", ticker: "GOOGL", oracle: "0x24DC11055aa5b2C5692E4B77d7285c4f0fd9Cf99", lltv: "770000000000000000", ours: false },
-  { id: "0x44b343b5087c0bd34207cb5c199f12030777bf6b8c0a128438246f1212f37ca5", ticker: "META", oracle: "0x4752B27dFc1931eb9a5DFEFC7FBC9d0af9020dC7", lltv: "625000000000000000", ours: false },
-  { id: "0xce983b9ee6344e16ebbcc66812f23caafc63ae83fcc14fa29b66c7e69e9cecf6", ticker: "SPCX", oracle: "0x9079857a2b5FFfC3d87052b11b866a185B4A6483", lltv: "625000000000000000", ours: false },
-  // Front Run's own markets, made with scripts/create-stock-markets.ts on 2026-11-27.
-  { id: "0x0df7e779500c8574b699fbc4a9575c7e9bb769deaa82f7b77e52e18fe2d4f46d", ticker: "TSLA", oracle: "0x582EDa06e93303A1De26C74d2B61DD093c40104e", lltv: "625000000000000000", ours: true },
-  { id: "0x6389d18d39260340670465786c9ffd0e9b49a82f02d2220063e1a10042c9f517", ticker: "AMZN", oracle: "0x1e16279c2864B18F402d752fAbd86DccD4Fa3859", lltv: "625000000000000000", ours: true },
-  { id: "0xf98eea904e9e1ac9b6dccfb0d64c190f738bf97eec84ecf6aa80e9e2304c65bf", ticker: "MSFT", oracle: "0x0c3BFaA49D04a28265780D086a2B6D4380A57Fd7", lltv: "625000000000000000", ours: true },
-];
+/** Every Morpho market against a stock whose oracle was checked against Coinbase's own feed for it. */
+export const STOCK_MARKETS: readonly StockMarketDef[] = GENERATED_STOCK_MARKETS;
+
+/** Icons for perp markets' assets, by symbol. */
+export const PERP_ICONS: Readonly<Record<string, string>> = GENERATED_PERP_ICONS;
 
 /** The params Morpho hashes into a market's id. */
 export function stockMarketParams(m: StockMarketDef) {

@@ -5,8 +5,7 @@ import {
   type ChainKey,
   type TapeTrade,
   type Timeframe,
-  type TokenSnapshot,
-} from "@frontrun/core";
+  type TokenSnapshot, stockIcon } from "@frontrun/core";
 import { env } from "../env";
 import { fetchJson, HttpError } from "../http";
 import { redis } from "../redis";
@@ -188,7 +187,7 @@ function poolToSnapshot(chain: ChainKey, pool: GeckoPool, included: Map<string, 
     address: normalizeAddress(chain, address),
     symbol: token?.symbol ?? symbolFromName ?? "?",
     name: token?.name ?? symbolFromName ?? "?",
-    imageUrl: token?.image_url && token.image_url !== "missing.png" ? token.image_url : null,
+    imageUrl: stockIcon(chain, address) ?? (token?.image_url && token.image_url !== "missing.png" ? token.image_url : null),
     priceUsd: a.base_token_price_usd ?? null,
     marketCapUsd: a.market_cap_usd ?? null,
     fdvUsd: a.fdv_usd ?? null,

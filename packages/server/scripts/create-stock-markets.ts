@@ -66,15 +66,15 @@ async function main() {
       continue;
     }
     const [description, round] = await Promise.all([
-      client.readContract({ address: token.feed as Hex, abi: FEED_ABI, functionName: "description" }),
-      client.readContract({ address: token.feed as Hex, abi: FEED_ABI, functionName: "latestRoundData" }),
+      client.readContract({ address: token.feed! as Hex, abi: FEED_ABI, functionName: "description" }),
+      client.readContract({ address: token.feed! as Hex, abi: FEED_ABI, functionName: "latestRoundData" }),
     ]);
     if (description !== `Coinbase ${ticker}`) throw new Error(`${ticker}: the feed says "${description}"`);
     const feedPrice = Number(round[1]) / 1e8;
     console.log(`${ticker}: feed "${description}" at $${feedPrice}, updated ${new Date(Number(round[3]) * 1000).toISOString()}`);
 
     const salt = keccak256(new TextEncoder().encode(`frontrun:${token.symbol}:usdc`));
-    const args = [zeroAddress, 1n, token.feed as Hex, zeroAddress, 8n, zeroAddress, 1n, zeroAddress, zeroAddress, 6n, salt] as const;
+    const args = [zeroAddress, 1n, token.feed! as Hex, zeroAddress, 8n, zeroAddress, 1n, zeroAddress, zeroAddress, 6n, salt] as const;
     const sim = await client.simulateContract({ account, address: factory, abi: FACTORY_ABI, functionName: "createMorphoChainlinkOracleV2", args }).catch(() => null);
     let oracle = sim?.result as Hex | undefined;
     if (!oracle) throw new Error(`${ticker}: the oracle factory refused the call (maybe it already exists with this salt).`);
@@ -97,7 +97,7 @@ async function main() {
     ]);
     // One whole share (1e8 units) priced in USDC units, scaled by 1e36, divided back out: should match the feed.
     const oraclePrice = Number((price * 100_000_000n) / 10n ** 36n) / 1e6;
-    if (!genuine || feed.toLowerCase() !== token.feed.toLowerCase() || Math.abs(oraclePrice - feedPrice) / feedPrice > 0.001)
+    if (!genuine || feed.toLowerCase() !== token.feed!.toLowerCase() || Math.abs(oraclePrice - feedPrice) / feedPrice > 0.001)
       throw new Error(`${ticker}: the oracle doesn't check out (price ${oraclePrice} vs feed ${feedPrice}).`);
 
     const existing = await client.readContract({ address: morpho, abi: MORPHO_ABI, functionName: "market", args: [id] });

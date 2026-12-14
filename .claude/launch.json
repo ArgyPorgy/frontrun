@@ -4,14 +4,42 @@
     {
       "name": "api",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["dev:api"],
+      "runtimeArgs": [
+        "dev:api"
+      ],
       "port": 4000
     },
     {
       "name": "web",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["dev:web"],
+      "runtimeArgs": [
+        "dev:web"
+      ],
       "port": 3000
+    },
+    {
+      "name": "api-for-3001",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "APP_ORIGIN=http://localhost:3001",
+        "pnpm",
+        "dev:api"
+      ],
+      "port": 4000
+    },
+    {
+      "name": "web-3001",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@frontrun/web",
+        "exec",
+        "next",
+        "dev",
+        "--port",
+        "3001"
+      ],
+      "port": 3001
     }
   ]
 }

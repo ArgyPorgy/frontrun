@@ -21,7 +21,8 @@
     "registry:smoke": "tsx scripts/registry-smoke.ts",
     "live:test": "tsx scripts/test-live-pipeline.ts",
     "sponsor:test": "tsx scripts/test-sponsorship.ts",
-    "lending:markets": "tsx scripts/create-stock-markets.ts"
+    "lending:markets": "tsx scripts/create-stock-markets.ts",
+    "assets:sync": "tsx scripts/sync-assets.ts"
   },
   "dependencies": {
     "@frontrun/core": "workspace:*",
